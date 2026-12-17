@@ -1,0 +1,49 @@
+name: relay-harness
+x-core: &core
+  image: relay-harness:local
+  environment:
+    DATABASE_URL: postgresql+psycopg://relay:${RELAY_DB_PASSWORD:?Set RELAY_DB_PASSWORD before starting}@db:5432/relay
+    REDIS_URL: redis://queue:6379/0
+    RELAY_MODAL: ${RELAY_MODAL:-0}
+    RELAY_LIVE: ${RELAY_LIVE:-0}
+    REPLAY_DELAY: ${REPLAY_DELAY:-0.35}
+  depends_on:
+    db:
+      condition: service_healthy
+    queue:
+      condition: service_healthy
+  env_file:
+    - path: .env
+      required: false
+  init: true
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: relay
+      POSTGRES_PASSWORD: ${RELAY_DB_PASSWORD:?Set RELAY_DB_PASSWORD before starting}
+      POSTGRES_DB: relay
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "relay"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  queue:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD","redis-cli","ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  api:
+    <<: *core
+    build: .
+    ports: ["127.0.0.1:8787:8787"]
+  worker:
+    <<: *core
+    pull_policy: never
+    command: ["celery","-A","relay.worker:celery","worker","--pool=threads","--concurrency=${WORKERS:-8}","--loglevel=WARNING"]
+volumes:
+  db:

@@ -1,0 +1,13 @@
+*
+!relay/
+!relay/*.py
+!web/
+!web/src/
+!web/src/*
+!web/*.json
+!web/index.html
+!web/vite.config.ts
+!requirements.txt
+web/node_modules/
+web/dist/
+**/__pycache__/

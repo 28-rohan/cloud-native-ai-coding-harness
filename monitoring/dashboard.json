@@ -1,0 +1,84 @@
+{
+  "title": "Relay • execution",
+  "uid": "relay-runs",
+  "schemaVersion": 39,
+  "refresh": "10s",
+  "time": {
+    "from": "now-15m",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Current runs by state",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "relay_runs",
+          "legendFormat": "{{state}}"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Completed tasks in five minutes",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (mode,state) (increase(relay_runs_total[5m]))",
+          "legendFormat": "{{mode}} / {{state}}"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Queue delay in seconds",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 9,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "relay_oldest_queue_seconds",
+          "legendFormat": "Oldest queued task"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Model token usage",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 12,
+        "y": 9,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "relay_model_tokens",
+          "legendFormat": "{{provider}}"
+        }
+      ]
+    }
+  ]
+}

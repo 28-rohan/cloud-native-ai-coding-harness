@@ -1,0 +1,9 @@
+--- a/products.ts
++++ b/products.ts
+@@ -1,5 +1,5 @@
+ export function products(page: number, size: number) {
+   const items = Array.from({ length: 10 }, (_, i) => i + 1);
+-  const start = page * size;
++  const start = (page - 1) * size;
+   return items.slice(start, start + size);
+ }
