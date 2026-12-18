@@ -1,5 +1,27 @@
 # Reproducing the scheduler benchmark
 
+## Isolated 100-job trials on 18 December 2026
+
+The worker ran commit `3b33b05` with 100 Celery threads and six local test slots. Docker reported 12 CPUs and 6.65 GiB of memory. Each trial used a fresh PostgreSQL database in memory and Redis on an internal Docker network. Both trials ran 34 storefront, 33 calendar and 33 checkout tasks. The original checks failed as expected and the patched code passed 366 assertions per batch. All tasks used the fixture model and zero tokens.
+
+| Replay delay per step | Verified | Peak jobs | Peak test processes | Wall time | Jobs/s | p95 ready | p95 complete |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| [350 ms](local-100-0.35.json) | 100/100 | 100 | [6](local-100-0.35-processes.json) | 8.944 s | 11.18 | 2.715 s | 8.708 s |
+| [0 ms](local-100-0.json) | 100/100 | 87 | [6](local-100-0-processes.json) | 9.546 s | 10.48 | 5.310 s | 9.300 s |
+
+Peak jobs counts overlapping worker start-to-end intervals, including waiting and replay delays. All 100 jobs overlapped for 2.836 seconds in the first batch. The second batch began completing jobs before all 100 started. Each trial is a single observation, so the wall times cannot establish a speed advantage. The p95 values use the 95th sorted timestamp difference from acceptance, including queue time. Local readiness measures entry into replay, not cloud sandbox startup.
+
+The process files contain pairs of Unix timestamps and observed Python or Node test process counts. The sampler scans Linux /proc with a 5 ms pause between scans. The maximum observed matches the six-slot limit in both trials.
+
+To repeat with Docker Desktop and PowerShell, build the harness image with `docker compose build api` from the repository root. Ensure the postgres:16-alpine and redis:7-alpine images are local. Run the following commands sequentially. Each overwrites the corresponding local JSON reports and removes its temporary stack. The regular dashboard data stays separate.
+
+```powershell
+./benchmarks/local.ps1 -Delay 0.35
+./benchmarks/local.ps1 -Delay 0
+```
+
+## Earlier trials
+
 Both recorded runs used Docker Desktop on Windows, Linux containers, FastAPI, PostgreSQL 16, Redis 7, one Celery thread-pool worker and three repeated fixtures. They ran with no paid model calls or Modal workspaces. Raw reports retain the fixture digest, timestamps, result, and test summary per run.
 
 | Trial | Worker threads | Correct patches | Peak overlapping jobs | Wall time |

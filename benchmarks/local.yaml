@@ -1,0 +1,44 @@
+name: relay-local-bench100
+x-service: &service
+  image: relay-harness:local
+  pull_policy: never
+  environment:
+    DATABASE_URL: postgresql+psycopg://relay:${BENCH_DB_PASSWORD:?Set BENCH_DB_PASSWORD before starting}@db:5432/relay
+    REDIS_URL: redis://queue:6379/0
+    RELAY_MODAL: "0"
+    RELAY_LIVE: "0"
+    REPLAY_DELAY: ${BENCH_DELAY:-0.35}
+  depends_on:
+    db:
+      condition: service_healthy
+    queue:
+      condition: service_started
+services:
+  db:
+    image: postgres:16-alpine
+    pull_policy: never
+    environment:
+      POSTGRES_USER: relay
+      POSTGRES_PASSWORD: ${BENCH_DB_PASSWORD:?Set BENCH_DB_PASSWORD before starting}
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD","pg_isready","-U","relay"]
+      interval: 1s
+      retries: 15
+  queue:
+    image: redis:7-alpine
+    pull_policy: never
+    tmpfs: [/data]
+  api:
+    <<: *service
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://127.0.0.1:8787/v1/config')"]
+      interval: 2s
+      retries: 15
+  worker:
+    <<: *service
+    command: ["celery","-A","relay.worker:celery","worker","--pool=threads","--concurrency=100","--loglevel=WARNING"]
+networks:
+  default:
+    internal: true
