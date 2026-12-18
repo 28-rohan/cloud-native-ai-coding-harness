@@ -51,7 +51,13 @@ The timer ran from image lookup through the revision and test-runner checks. It 
 
 ## Run locally
 
-Use Docker Desktop with Linux containers and Compose v2. **Local replay requires no API keys.** Run these commands from the repository root.
+Use Docker Desktop with Linux containers and Compose v2. **Local replay requires no API keys.** For a fresh checkout, run the following once from the repository root with Python 3.12. It creates an ignored `.env` with a random database password and refuses to overwrite an existing file.
+
+```sh
+python -c "import pathlib,secrets; pathlib.Path('.env').open('x').write('RELAY_DB_PASSWORD='+secrets.token_hex(32)+'\n')"
+```
+
+Keep this password with the PostgreSQL volume. If you already have a database, set `RELAY_DB_PASSWORD` to its current role password. Changing the file alone will not rotate an existing role. Start the stack with the following commands.
 
 ```sh
 docker compose build api

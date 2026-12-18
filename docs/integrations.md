@@ -15,7 +15,7 @@ Choose **New run → Live AI · hosted model** to review the task, provider and 
 
 To change limits, update the local .env file and recreate both services. For an immediate pause, set RELAY_MODAL and RELAY_LIVE to 0 and recreate the API and worker. A temporary Modal token needs renewal when it expires.
 
-Copy .env.example to .env next to compose.yaml, fill only the required entries, then recreate the services with `docker compose up -d --no-build --force-recreate api worker`. The Compose project binds only to 127.0.0.1. Never commit .env. Keep secrets out of prompts, screenshots, reports and repository files.
+Follow the [first-run database setup](../README.md#run-locally), then add the required values from `.env.example` to your existing `.env`. Preserve `RELAY_DB_PASSWORD`. Recreate the services with `docker compose up -d --no-build --force-recreate api worker`. The Compose project binds only to 127.0.0.1. Never commit .env. Keep secrets out of prompts, screenshots, reports and repository files.
 
 ### Modal
 

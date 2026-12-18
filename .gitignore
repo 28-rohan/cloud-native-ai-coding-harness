@@ -1,4 +1,14 @@
 .env
+.env.*
+!.env.example
+*.pem
+*.p12
+*.pfx
+*.key
+.modal.toml
+*.sqlite
+*.sqlite3
+*.db
 .relay/
 *.pyc
 __pycache__/
