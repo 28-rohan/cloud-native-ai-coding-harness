@@ -1,0 +1,40 @@
+{
+  "utc": "2026-12-18T11:25:14.219943+00:00",
+  "fixture": "demo/calendar",
+  "revision": "94bbdc13cd491f7c5338979112b186b64be68684",
+  "samples": [
+    {
+      "cached": false,
+      "verified": true,
+      "lookup_and_budget_s": 0.9436,
+      "create_s": 1.7943,
+      "after_create_s": 3.3262,
+      "ready_s": 6.0642,
+      "snapshot_s": 1.3364,
+      "terminated": true
+    },
+    {
+      "cached": true,
+      "verified": true,
+      "lookup_and_budget_s": 0.2963,
+      "create_s": 0.5738,
+      "after_create_s": 2.318,
+      "ready_s": 3.1882,
+      "under_5s": true,
+      "terminated": true
+    },
+    {
+      "cached": true,
+      "verified": true,
+      "lookup_and_budget_s": 0.2986,
+      "create_s": 0.5608,
+      "after_create_s": 2.2645,
+      "ready_s": 3.1239,
+      "under_5s": true,
+      "terminated": true
+    }
+  ],
+  "median_cached_s": 3.1561,
+  "cached_under_5s": 2,
+  "distinct_sandboxes": 3
+}

@@ -46,6 +46,16 @@ docker compose up -d --no-build worker
 
 Wait for the queue to clear before changing worker counts. Each output file uses a separate name to keep the included evidence intact. The client exits nonzero for incomplete results.
 
+## Cached Modal startup probe
+
+On 18 December 2026 the [calendar fixture trial](cached-modal.json) measured three distinct Modal sandboxes. Initial checkout took 6.0642 seconds to reach readiness, followed by 1.3364 seconds to create the snapshot. Cached restores took **3.1882 and 3.1239 seconds** (median 3.1561 seconds). Both passed the revision and runner probes, followed by four fixture checks each. All three sandboxes terminated. The test used three sandbox starts and no model calls.
+
+Run `Get-Content -Raw benchmarks/cached.py | docker compose exec -T worker python -` in PowerShell from the project root with Relay running and Modal enabled. This consumes one cloud task and up to three sandbox starts. Check both limits and the provider balance first. No model is called.
+
+The probe seeds a short-lived filesystem snapshot from the bundled calendar fixture and restores it sequentially into two fresh network-blocked sandboxes. It times app and image lookup, the budget reservation, sandbox creation, and Relay's revision and pytest readiness commands. The seed timing also includes checkout. Each restore must pass four fixture checks after applying the bundled correction. Snapshot creation, post-readiness tests and teardown are outside the readiness timer. API queueing, Celery dispatch and dashboard polling are excluded.
+
+Use this as a small feasibility check. Two restores cannot establish a reliable p95 or an end-to-end service objective. Use the full submission benchmark below for that.
+
 ## Cloud trials still required
 
 1. Confirm available sandbox credits and provider request and token quotas. Set conservative limits. Start with one public fixture. Stop before any charge if coverage is uncertain.
