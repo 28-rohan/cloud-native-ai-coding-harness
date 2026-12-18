@@ -601,7 +601,7 @@ em {
   font-style: normal;
 }
 .del,
-strong {
+.diff strong {
   color: #bd3136;
   background: #ffebec;
 }

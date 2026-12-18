@@ -8,6 +8,9 @@
 !web/index.html
 !web/vite.config.ts
 !requirements.txt
+!benchmarks/
+!benchmarks/local-100-*.json
+!benchmarks/cached-modal.json
 web/node_modules/
 web/dist/
 **/__pycache__/

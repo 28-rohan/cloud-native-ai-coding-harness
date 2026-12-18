@@ -42,6 +42,8 @@ import "@fontsource-variable/inter";
 import "@fontsource/ibm-plex-mono/400.css";
 import "./style.css";
 
+const RecordedBenchmarks = React.lazy(() => import("./RecordedBenchmarks"));
+
 function App() {
   const [cfg, C] = useState<Config>(),
     [runs, R] = useState<Run[]>([]),
@@ -51,7 +53,15 @@ function App() {
     [dlg, D] = useState(""),
     [error, E] = useState(""),
     [mobile, B] = useState(false),
-    [page, P] = useState("Runs");
+    [page, P] = useState(
+      location.hash === "#benchmarks" ? "Benchmarks" : "Runs",
+    );
+  useEffect(() => {
+    const sync = () =>
+      P(location.hash === "#benchmarks" ? "Benchmarks" : "Runs");
+    window.addEventListener("hashchange", sync);
+    return () => window.removeEventListener("hashchange", sync);
+  }, []);
   const refresh = async (id?: string) => {
     try {
       const rows = await api("runs");
@@ -61,6 +71,7 @@ function App() {
         B(true);
         Q("");
         F("All runs");
+        if (location.hash === "#benchmarks") location.hash = "";
         P("Runs");
       }
       E("");
@@ -115,7 +126,10 @@ function App() {
             {["Runs", "Benchmarks"].map((n, i) => (
               <button
                 className={page === n ? "current" : ""}
-                onClick={() => P(n)}
+                onClick={() => {
+                  location.hash = i ? "benchmarks" : "";
+                  P(n);
+                }}
                 key={n}
               >
                 {i ? <ChartColumn size={16} /> : <Workflow size={16} />}
@@ -149,7 +163,7 @@ function App() {
             <p>
               {page === "Runs"
                 ? "Monitor execution, inspect changes, and review patches."
-                : "Results from the latest 250 runs. Replays and live models are measured separately."}
+                : "Recorded local concurrency and Modal startup trials, followed by your recent runs."}
             </p>
           </div>
           <button
@@ -162,7 +176,17 @@ function App() {
         </div>
         {error && <p className="error">{error}</p>}
         {page === "Benchmarks" ? (
-          <Bench rows={runs} />
+          <>
+            <React.Suspense fallback={<p>Loading benchmark reports…</p>}>
+              <RecordedBenchmarks />
+            </React.Suspense>
+            <h2>Recent workspace runs</h2>
+            <p style={{ marginBottom: 14 }}>
+              {runs.length} recent {runs.length === 1 ? "run" : "runs"} in this
+              session · updated every 2 seconds · separate from recorded trials
+            </p>
+            <Bench rows={runs} />
+          </>
         ) : (
           <>
             <section className="metrics panel">
@@ -431,7 +455,9 @@ function Bench({ rows }: { rows: Run[] }) {
                   " of " +
                   cached.length +
                   " cached runs ready in <5s and verified"
-                : "No cached cloud samples"}
+                : mode === "replay"
+                  ? "Local tests only"
+                  : "No cached cloud samples"}
             </span>
           </section>
         );

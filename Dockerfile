@@ -2,6 +2,7 @@ FROM node:24-bookworm-slim AS web
 WORKDIR /console
 COPY web/package*.json ./
 RUN npm ci --ignore-scripts --no-audit --no-fund
+COPY benchmarks/local-100-*.json benchmarks/cached-modal.json /benchmarks/
 COPY web .
 RUN npm run build
 

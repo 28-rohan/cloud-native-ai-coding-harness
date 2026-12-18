@@ -35,7 +35,11 @@ Local replay never executes pasted repository code or model-generated text. Live
 
 ## Measured results
 
-The [benchmark report](benchmarks/README.md) includes saved evidence for two Docker runs. The larger run processed 104 scripted tasks with 104 overlapping job lifetimes. The local runner caps test subprocesses at six per worker process. This evidence does not establish 100 simultaneous hosted agents or cached cloud startup below five seconds.
+Open [Benchmarks](http://127.0.0.1:8787/#benchmarks) to compare the two recorded 100-job local replays. Switch the replay delay or move across the timeline to inspect overlapping jobs and sampled test processes. Peak job overlap was 100 with the 350 ms delay and 87 without it. Both trials peaked at six local test processes. Neither trial used hosted models.
+
+The Modal chart shows initial checkout and two cached restores against the five-second target. The restores took 3.19 and 3.12 seconds from lookup through readiness. These two observations exclude queueing and cannot establish a p95. Expand **Startup breakdown** for phase timings or use **Export JSON** for the recorded data. Recent workspace runs are separate.
+
+The dashboard bundles the [benchmark reports](benchmarks/README.md) at build time. Rebuild the web app after replacing the reports. Opening this view uses no cloud credits.
 
 ## Run without Docker
 
