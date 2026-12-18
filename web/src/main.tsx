@@ -73,7 +73,12 @@ function App() {
       .then(C)
       .catch((e) => E(e.message));
     refresh();
-    const t = setInterval(() => refresh(), 2000);
+    const t = setInterval(() => {
+      refresh();
+      api("config")
+        .then(C)
+        .catch(() => {});
+    }, 2000);
     return () => clearInterval(t);
   }, []);
   const list = runs.filter(
@@ -319,6 +324,7 @@ function App() {
             <b>Modal</b>
             {cfg.cloud ? "Enabled" : "Disabled"}
           </div>
+          <Allowance c={cfg} provider="gemini" />
           {cfg.user && <ProviderAccess cfg={cfg} />}
           {cfg.user ? (
             <button
@@ -460,7 +466,51 @@ type Run = {
   private: boolean;
   batch: string;
 };
+type Meter = { left: number; limit: number; used: number };
+function Allowance({ c, provider }: { c: Config; provider: string }) {
+  const b = c.budget;
+  const items: [string, Meter][] = [
+    ["Cloud tasks", b.tasks],
+    ["Sandbox starts", b.starts],
+  ];
+  if (provider) items.push([provider + " token budget", b.providers[provider]]);
+  return (
+    <section className="allowance">
+      <b>Daily limits · resets at 00:00 UTC</b>
+      {items.map(([title, m]) => (
+        <div key={title}>
+          <div className="row">
+            <span>{title}</span>
+            <span>
+              {m.left.toLocaleString()} / {m.limit.toLocaleString()} left
+            </span>
+          </div>
+          <progress value={m.left} max={m.limit || 1} />
+        </div>
+      ))}
+      <p>
+        {provider && (
+          <>
+            Up to {b.calls} model requests and {b.tokens.toLocaleString()}{" "}
+            estimated tokens per task.{" "}
+          </>
+        )}
+        Each sandbox stops after {b.seconds}s. These limits cover Relay usage
+        only. Provider charges may apply.
+      </p>
+    </section>
+  );
+}
 type Config = {
+  budget: {
+    tasks: Meter;
+    starts: Meter;
+    providers: Record<string, Meter>;
+    calls: number;
+    tokens: number;
+    seconds: number;
+    batch: number;
+  };
   user: string;
   github: boolean;
   cloud: boolean;
@@ -611,6 +661,12 @@ function Create({
     live = mode === "live",
     mixed = repo === "mixed";
   const demo = c.demos.find((d) => d.repo === repo);
+  const [confirm, setConfirm] = useState(false);
+  const blocked =
+    mode !== "replay" &&
+    (count > c.budget.tasks.left ||
+      count * 2 > c.budget.starts.left ||
+      (live && c.budget.providers[provider].left < 1800));
   async function launch() {
     S(true);
     E("");
@@ -652,7 +708,11 @@ function Create({
           value={mode}
           onChange={(e) => {
             M(e.target.value);
-            R(c.demos[0].repo);
+            R(e.target.value === "live" ? "demo/calendar" : c.demos[0].repo);
+            setConfirm(false);
+            T("");
+            C(false);
+            F("");
             N(1);
           }}
         >
@@ -661,7 +721,7 @@ function Create({
             Modal · scripted fix
           </option>
           <option value="live" disabled={!c.providers.some((p) => p.enabled)}>
-            Live agent · hosted model
+            Live AI · hosted model
           </option>
         </select>
       </label>
@@ -681,7 +741,9 @@ function Create({
               {d.repo} · {d.lang}
             </option>
           ))}
-          <option value="mixed">All three demo repositories</option>
+          {(mode === "replay" || c.budget.batch >= 3) && (
+            <option value="mixed">All three demo repositories</option>
+          )}
           {live && <option value="github">GitHub repository</option>}
         </select>
       </label>
@@ -749,18 +811,42 @@ function Create({
         <select value={count} onChange={(e) => N(+e.target.value)}>
           {[1, 3, 5, 10, 25, 50, 100]
             .filter((x) => !mixed || x >= 3)
+            .filter((x) => mode === "replay" || x <= c.budget.batch)
             .map((x) => (
               <option key={x}>{x}</option>
             ))}
         </select>
       </label>
-      <p>
-        {mode === "replay"
-          ? "Uses bundled code and real local tests. No model calls or cloud charges."
-          : "Uses remote compute. Check available credits before starting."}
-      </p>
+      {mode === "replay" ? (
+        <p>
+          Uses bundled code and real local tests. No model calls or cloud
+          charges.
+        </p>
+      ) : (
+        <>
+          <Allowance c={c} provider={live ? provider : ""} />
+          {blocked ? (
+            <p className="error">
+              Insufficient daily allowance. Local replay is still available.
+            </p>
+          ) : (
+            <label className="agree">
+              <input
+                type="checkbox"
+                checked={confirm}
+                onChange={(e) => setConfirm(e.target.checked)}
+              />
+              Use cloud credits for this submission
+            </label>
+          )}
+        </>
+      )}
       {error && <p className="error">{error}</p>}
-      <button className="primary" disabled={saving} onClick={launch}>
+      <button
+        className="primary"
+        disabled={saving || blocked || (mode !== "replay" && !confirm)}
+        onClick={launch}
+      >
         <Play size={15} />
         {saving
           ? "Submitting…"
@@ -878,6 +964,12 @@ function Detail({
       terminal.current.scrollTop = terminal.current.scrollHeight;
   }, [events, tab]);
   async function handle(action: string) {
+    if (
+      action === "retry" &&
+      r.mode !== "replay" &&
+      !window.confirm("Use cloud credits to run this task again?")
+    )
+      return;
     try {
       const result = await api("runs/" + r.id + "/" + action, {});
       refresh(result.id);

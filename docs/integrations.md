@@ -4,6 +4,17 @@ The shipped settings leave cloud execution off. Verify your own free credits and
 
 ## Environment
 
+### Dashboard spending controls
+
+Choose **New run → Live AI · hosted model** to review the task, provider and remaining allowances. Replay is still the default. The confirmation applies to one submission. Settings shows the daily Gemini allowance. The API and worker enforce the limits even for requests outside the dashboard.
+
+- DAILY_CLOUD_TASKS defaults to one shared cloud task per UTC day, including scripted Modal runs. A cancelled or failed task still counts. Reusing an idempotency key returns the original job without reserving another slot.
+- DAILY_SANDBOX_STARTS is separate. Allow three starts for a cold task. SANDBOX_SECONDS defaults to 120 per environment. Setup, verification and additional repairs may each require a start.
+- RUN_CALL_LIMIT defaults to five requests including provider retries. RUN_TOKEN_LIMIT bounds estimated token reservations across those requests. The provider's daily token budget is shared across runs. The dashboard shows remaining estimates, which can differ from provider token counts.
+- Limits are recorded in the deployment database. Other deployments, standalone scripts, image builds and external provider usage do not appear in these counters. They are usage controls, not a dollar guarantee. Leave billing disabled on the Gemini project and check Modal credits before confirming.
+
+To change limits, update the local .env file and recreate both services. For an immediate pause, set RELAY_MODAL and RELAY_LIVE to 0 and recreate the API and worker. A temporary Modal token needs renewal when it expires.
+
 Copy .env.example to .env next to compose.yaml, fill only the required entries, then recreate the services with `docker compose up -d --no-build --force-recreate api worker`. The Compose project binds only to 127.0.0.1. Never commit .env. Keep secrets out of prompts, screenshots, reports and repository files.
 
 ### Modal

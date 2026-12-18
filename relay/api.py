@@ -22,7 +22,7 @@ from sqlalchemy.exc import IntegrityError
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from . import github as gh
-from . import models, worker
+from . import models, worker, limits
 from .fixtures import DEMOS
 from .store import (
     END,
@@ -95,6 +95,7 @@ def config(owner=Depends(user)):
     login = get("login:" + owner)
     return dict(
         user=login["login"] if login else None,
+        budget=limits.overview(),
         github=bool(
             os.getenv("GITHUB_CLIENT_ID")
             and os.getenv("GITHUB_CLIENT_SECRET")
@@ -249,6 +250,20 @@ def submit(tasks, key, owner):
 
     if prev := existing():
         return prev
+    remote = [t for t in tasks if t.mode != "replay"]
+    if remote:
+        usage = limits.overview()
+        if (
+            len(remote) > usage["tasks"]["left"]
+            or len(remote) * 2 > usage["starts"]["left"]
+        ):
+            raise HTTPException(
+                409,
+                "Daily cloud allowance exhausted. Try local replay or wait for UTC midnight.",
+            )
+        for t in remote:
+            if t.mode == "live" and usage["providers"][t.provider]["left"] < 1800:
+                raise HTTPException(409, "Insufficient provider allowance")
     if sum(t.mode != "replay" for t in tasks) > int(
         os.getenv("CLOUD_BATCH_LIMIT", "1")
     ):
@@ -310,6 +325,20 @@ def submit(tasks, key, owner):
                 )
             )
             s.add_all(jobs)
+            if remote:
+                s.flush()
+                limits.reserve_in(
+                    s,
+                    [
+                        (
+                            f"cloud:{int(accepted // 86400)}",
+                            len(remote),
+                            usage["tasks"]["limit"],
+                        )
+                    ],
+                )
+    except ValueError as exc:
+        raise HTTPException(409, str(exc))
     except IntegrityError:
         if prev := existing():
             return prev

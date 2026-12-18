@@ -122,9 +122,14 @@ def ask(r, context, used):
         consent(r)
         url, headers, body = request(r.provider, r.model, prompt)
         try:
-            budget(r.provider, len(prompt.encode()) + 1800)
+            budget(r.provider, len(prompt.encode()) + 1800, getattr(r, "id", None))
         except ValueError as e:
-            if "daily" in str(e) or attempt == 2 or "Insufficient" in str(e):
+            if (
+                "daily" in str(e)
+                or "run-" in str(e)
+                or attempt == 2
+                or "Insufficient" in str(e)
+            ):
                 raise
             emit(
                 r,

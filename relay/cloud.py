@@ -103,8 +103,8 @@ class Workspace:
             image=img,
             cpu=(0.5, 1.0),
             memory=(1024, 2048),
-            timeout=600,
-            idle_timeout=150,
+            timeout=int(os.getenv("SANDBOX_SECONDS", "120")),
+            idle_timeout=min(90, int(os.getenv("SANDBOX_SECONDS", "120"))),
             **network,
         )
         emit(
@@ -138,6 +138,12 @@ class Workspace:
     def base(self):
         if os.getenv("RELAY_IMAGE"):
             return modal.Image.from_id(os.environ["RELAY_IMAGE"])
+        if self.r.repo == "demo/calendar":
+            return (
+                modal.Image.debian_slim(python_version="3.12")
+                .pip_install("pytest")
+                .run_commands("mkdir -p /project")
+            )
         return (
             modal.Image.from_registry("node:24-bookworm-slim", add_python="3.12")
             .pip_install("pytest", "uv")
