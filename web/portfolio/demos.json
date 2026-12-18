@@ -1,0 +1,29 @@
+[
+  {
+    "repo": "demo/storefront",
+    "task": "Fix product pagination",
+    "language": "TypeScript",
+    "file": "products.ts",
+    "command": "node check.mjs",
+    "output": "3 checks passed \u00b7 page one, page two, empty page",
+    "patch": "--- a/products.ts\n+++ b/products.ts\n@@ -1,5 +1,5 @@\n export function products(page: number, size: number) {\n   const items = Array.from({ length: 10 }, (_, i) => i + 1);\n-  const start = page * size;\n+  const start = (page - 1) * size;\n   return items.slice(start, start + size);\n }\n"
+  },
+  {
+    "repo": "demo/calendar",
+    "task": "Handle leap years in February",
+    "language": "Python",
+    "file": "calendar_days.py",
+    "command": "python check.py",
+    "output": "4 checks passed \u00b7 century and leap year cases",
+    "patch": "--- a/calendar_days.py\n+++ b/calendar_days.py\n@@ -1,3 +1,3 @@\n def february_days(year):\n-    leap = year % 4 == 0\n+    leap = year % 4 == 0 and (year % 100 != 0 or year % 400 == 0)\n     return 29 if leap else 28\n"
+  },
+  {
+    "repo": "demo/checkout",
+    "task": "Reject invalid checkout quantities",
+    "language": "JavaScript",
+    "file": "quantity.mjs",
+    "command": "node check.mjs",
+    "output": "4 checks passed \u00b7 decimal, string, zero, integer",
+    "patch": "--- a/quantity.mjs\n+++ b/quantity.mjs\n@@ -1,3 +1,3 @@\n export function validQuantity(value) {\n-  return value > 0;\n+  return Number.isInteger(value) && value > 0;\n }\n"
+  }
+]

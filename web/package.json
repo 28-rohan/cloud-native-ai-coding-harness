@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "tsc --noEmit && vite build"
+    "build": "tsc --noEmit && vite build",
+    "portfolio": "tsc --noEmit -p tsconfig.portfolio.json && vite build --config vite.portfolio.ts && node -e \"require('node:fs').copyFileSync('THIRD_PARTY.txt','portfolio-dist/THIRD_PARTY.txt')\""
   },
   "dependencies": {
     "react": "^19.1.0",

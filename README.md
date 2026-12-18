@@ -4,6 +4,14 @@ Relay takes a coding task from repository inspection to a tested diff. Review th
 
 ![Reviewing a verified TypeScript patch in the local replay dashboard](docs/review.png)
 
+## Public portfolio
+
+[Open the interactive demo](https://28-rohan.github.io/relay-portfolio/) or [view the recorded benchmarks](https://28-rohan.github.io/relay-portfolio/#benchmarks). Playback uses measured job intervals and illustrative intermediate steps. The patches come from three scripted fixtures. No credentials, provider calls, GitHub writes or remote code execution are available through the site.
+
+The public repository contains only the compiled output and a `.nojekyll` marker. To rebuild, run `python -X utf8 -m benchmarks.portfolio` from the project root with Python and Node 24 available. Then run `npm ci --ignore-scripts` and `npm run portfolio` inside `web`. From the root, run `node tests/portfolio.cjs web/portfolio-dist` with Playwright and Chromium installed. Supply the hosted URL as a second argument to test the deployed demo.
+
+Before publishing updates, review the fixture and benchmark JSON as public data, including anything available via Export JSON. Deploy only the tested `web/portfolio-dist` contents to the separate Pages repository. Keep the dashboard build, server, database, private runs and environment files out of that repository.
+
 ## Start locally
 
 Use Docker Desktop with Linux containers and Docker Compose v2. Run these commands from the directory containing this README.
