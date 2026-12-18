@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="570" viewBox="0 0 1000 570" role="img" aria-labelledby="title description">
+  <title id="title">Relay architecture</title>
+  <desc id="description">The React dashboard submits jobs to FastAPI. Redis carries run IDs to Celery workers. PostgreSQL stores state for both. Workers call hosted models and run tests in Modal. FastAPI publishes developer-approved changes to GitHub. A separate static site replays recorded data.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto-start-reverse"><path fill="#66788f" d="M0 0 8 4 0 8Z"/></marker>
+    <style>
+      text{font-family:Arial,Helvetica,sans-serif;fill:#19283c;font-size:19px;font-weight:700;text-anchor:middle}
+      .sub{font-size:15px;font-weight:400;fill:#45576c}
+      .tag{font-size:14px;letter-spacing:1.6px;fill:#a64315;text-anchor:start}
+      .node{fill:white;stroke:#cdd6df;stroke-width:1.5}
+      .wire{stroke:#66788f;stroke-width:1.8;fill:none;marker-end:url(#arrow)}
+      .both{marker-start:url(#arrow)}
+    </style>
+  </defs>
+  <rect width="1000" height="570" rx="18" fill="#f4f6f9"/>
+  <text class="tag" x="30" y="35">PRIVATE HARNESS  /  LIVE RUN</text>
+  <g class="node">
+    <rect x="28" y="64" width="206" height="86" rx="12"/>
+    <rect x="280" y="64" width="196" height="86" rx="12" style="fill:#fff1e8;stroke:#ee9c72"/>
+    <rect x="522" y="64" width="180" height="86" rx="12"/>
+    <rect x="748" y="64" width="224" height="86" rx="12" style="fill:#fff1e8;stroke:#ee9c72"/>
+    <rect x="28" y="217" width="206" height="86" rx="12" style="fill:#e6f6ef;stroke:#81c5ab"/>
+    <rect x="280" y="217" width="422" height="86" rx="12"/>
+    <rect x="748" y="217" width="224" height="86" rx="12"/>
+    <rect x="748" y="338" width="224" height="76" rx="12"/>
+  </g>
+  <path class="wire both" d="M236 107H277"/>
+  <path class="wire" d="M478 107H519"/>
+  <path class="wire" d="M704 107H745"/>
+  <path class="wire both" d="M414 153V214"/>
+  <path class="wire both" d="M784 153V181H652V214"/>
+  <path class="wire" d="M321 152V180H131V214"/>
+  <path class="wire both" d="M859 153V214"/>
+  <path class="wire both" d="M940 153V181H985V376H975"/>
+  <text x="131" y="100">React dashboard</text><text class="sub" x="131" y="126">Tasks · SSE · review</text>
+  <text x="378" y="100">FastAPI</text><text class="sub" x="378" y="126">Auth · quotas · dispatch</text>
+  <text x="612" y="100">Redis</text><text class="sub" x="612" y="126">Run ID queue</text>
+  <text x="860" y="100">Celery worker</text><text class="sub" x="860" y="126">Inspect · edit · test</text>
+  <text class="sub" x="222" y="171" style="fill:#0b7259;font-weight:bold">After approval</text>
+  <text x="131" y="253">GitHub App</text><text class="sub" x="131" y="279">Branch + pull request</text>
+  <text x="491" y="253">PostgreSQL</text><text class="sub" x="491" y="279">Run leases · events · patches · approvals</text>
+  <text x="860" y="253">Hosted model</text><text class="sub" x="860" y="279">Proposes one action</text>
+  <text x="860" y="369">Modal sandbox</text><text class="sub" x="860" y="393">Isolated test execution</text>
+  <text class="sub" x="30" y="362" style="text-anchor:start">The API streams progress to the dashboard. Workers record test results and diffs.</text>
+  <text class="sub" x="30" y="388" style="text-anchor:start">Publishing checks the reviewed patch hash and base commit again.</text>
+  <rect x="16" y="435" width="968" height="119" rx="14" fill="#1b293d"/>
+  <text class="tag" x="36" y="465" style="fill:#ffaf83">PUBLIC DEMO  /  STATIC FILES ONLY</text>
+  <g style="fill:white">
+    <text x="158" y="513" style="fill:white">Fixtures + reports</text>
+    <path class="wire" d="M277 507H381" style="stroke:#adbbcf"/>
+    <text x="496" y="513" style="fill:white">GitHub Pages</text>
+    <path class="wire" d="M606 507H706" style="stroke:#adbbcf"/>
+    <text x="835" y="513" style="fill:white">Browser replay</text>
+  </g>
+</svg>

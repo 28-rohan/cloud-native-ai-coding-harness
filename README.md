@@ -1,55 +1,85 @@
-# Relay · Cloud coding harness
+# Relay · Cloud coding agent harness
 
-Relay takes a coding task from repository inspection to a tested diff. Review the evidence, download a patch, or explicitly approve a GitHub branch. The default demo works without API keys or paid services.
+[**Try the live demo**](https://28-rohan.github.io/relay-portfolio/) · [Explore benchmarks](https://28-rohan.github.io/relay-portfolio/#benchmarks) · [Inspect a real pull request](https://github.com/28-rohan/fastapi_blog/pull/2/files) · [Run locally](#run-locally)
 
-![Reviewing a verified TypeScript patch in the local replay dashboard](docs/review.png)
+Relay turns a coding task into a tested patch. A worker checks out a specific Git commit, asks a hosted model for edits and runs tests in an isolated Modal sandbox. The developer can follow the run in React, inspect the diff and decide whether to download it or open a pull request.
 
-## Public portfolio
+[![Relay replay paused with 97 active jobs, three verified patches and the Python leap-year test output](docs/batch-replay.png)](https://28-rohan.github.io/relay-portfolio/)
 
-[Open the interactive demo](https://28-rohan.github.io/relay-portfolio/) or [view the recorded benchmarks](https://28-rohan.github.io/relay-portfolio/#benchmarks). Playback uses measured job intervals and illustrative intermediate steps. The patches come from three scripted fixtures. No credentials, provider calls, GitHub writes or remote code execution are available through the site.
+**Try it in a minute.** Select **Replay 100 jobs**, pause the timeline, then drag it to the end. Choose **Handle leap years in February → Review patch** to see why the original code treated 1900 as a leap year. The public site replays recorded job timings with illustrative intermediate steps. It runs entirely in your browser with no account, model calls or sandbox access.
 
-The public repository contains only the compiled output and a `.nojekyll` marker. To rebuild, run `python -X utf8 -m benchmarks.portfolio` from the project root with Python and Node 24 available. Then run `npm ci --ignore-scripts` and `npm run portfolio` inside `web`. From the root, run `node tests/portfolio.cjs web/portfolio-dist` with Playwright and Chromium installed. Supply the hosted URL as a second argument to test the deployed demo.
+## From a task to a pull request
 
-Before publishing updates, review the fixture and benchmark JSON as public data, including anything available via Export JSON. Deploy only the tested `web/portfolio-dist` contents to the separate Pages repository. Keep the dashboard build, server, database, private runs and environment files out of that repository.
+In a [live run on fastapi_blog](https://github.com/28-rohan/fastapi_blog/pull/2), Gemini added `GET /version` using the FastAPI application's existing version. Relay checked that the home route still returned HTTP 200 and that the new endpoint returned the expected JSON. Both checks passed in a fresh sandbox. After review, Relay pushed a separate branch and opened the PR.
 
-## Start locally
+The same dashboard shows the failing baseline, terminal output and final diff. In this local TypeScript example, the first page skipped five products. The fix converts a one-based page number to a zero-based offset.
 
-Use Docker Desktop with Linux containers and Docker Compose v2. Run these commands from the directory containing this README.
+![Local Relay dashboard showing three passing checks and a one-line pagination fix in products.ts](docs/review.png)
+
+## Architecture
+
+![Private React and FastAPI control plane with Redis, Celery, PostgreSQL, hosted models and Modal. A separate GitHub Pages site serves static playback.](docs/relay-architecture.svg)
+
+- **Dispatch and recovery.** FastAPI records each task in PostgreSQL and sends its ID through Redis. A Celery worker claims a time-limited lease. If it loses the lease, it can no longer append events or overwrite a newer result.
+- **Execution and cost control.** The worker validates model actions and applies edits to a fresh checkout for verification. Shared counters limit cloud tasks, sandbox starts, model requests and estimated tokens. The dashboard streams ordered events over Server-Sent Events (SSE).
+- **Publication.** Approval binds the destination, base commit and SHA-256 of the reviewed patch. The API checks them again before creating a branch. For a public project without direct write access, the developer can choose a writable fork and finish the PR on GitHub.
+
+[Implementation map and recovery behavior](docs/architecture.md) · [Provider setup and spending controls](docs/integrations.md)
+
+## Benchmark results
+
+### Local scheduling
+
+Two 100-job batches ran on Docker Desktop with 12 CPUs, one 100-thread Celery worker and six test slots. Each batch repeated three scripted tasks across TypeScript, Python and JavaScript. All **200 patches passed verification** across the two trials.
+
+| Replay delay per step | Verified | Peak overlapping jobs | Peak test processes | Wall time | Jobs/s | p95 completion |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| [350 ms](benchmarks/local-100-0.35.json) | 100/100 | 100 | 6 | 8.944 s | 11.18 | 8.71 s |
+| [None](benchmarks/local-100-0.json) | 100/100 | 87 | 6 | 9.546 s | 10.48 | 9.30 s |
+
+All 100 jobs overlapped for **2.84 seconds** in the first trial. Job lifetimes include waits and replay delays. The six test slots limited simultaneous test execution. These trials measure local scheduling and make no hosted model calls.
+
+### Cached sandbox startup
+
+The [Modal trial](benchmarks/cached-modal.json) used three distinct sandboxes for the Python calendar fixture. Initial checkout took **6.06 s**. Restoring the snapshot took **3.19 s** and **3.12 s**, a **3.16 s median**. Both restores beat the five-second target and passed four fixture checks each.
+
+The timer ran from image lookup through the revision and test-runner checks. It excluded API queueing, worker dispatch and snapshot creation. Two samples demonstrate feasibility. A reliable end-to-end p95 still needs a larger trial.
+
+[![Interactive benchmarks comparing the 100-job concurrency timeline and initial versus cached Modal startup against a five-second target](docs/benchmark-charts.png)](https://28-rohan.github.io/relay-portfolio/#benchmarks)
+
+[Reproduce the trials and inspect raw evidence](benchmarks/README.md) · [Compare both trials interactively](https://28-rohan.github.io/relay-portfolio/#benchmarks)
+
+## Run locally
+
+Use Docker Desktop with Linux containers and Compose v2. **Local replay requires no API keys.** Run these commands from the repository root.
 
 ```sh
 docker compose build api
 docker compose up -d --no-build
 ```
 
-Open [Relay](http://127.0.0.1:8787). The API binds to the loopback interface. The first build downloads the base images and dependencies. No model account or cloud subscription is needed for replay.
+Open [Relay on localhost](http://127.0.0.1:8787/) and select **Run demo batch**. If the dashboard already contains runs, choose **New run → Local replay → All three demo repositories**. Select a task to inspect **Activity**, **Terminal** and **Changes**.
 
-1. Select **Run demo batch** on an empty dashboard. If there are previous runs, choose **New run**, **Local replay**, and **All three demo repositories**.
-2. Select **Fix product pagination**. In **Terminal**, confirm the original failure and the final three passing checks. The independent checks cover both pages and the empty page.
-3. Open **Changes**. Inspect the one-line correction and download the patch. Prepared examples deliberately do not publish to GitHub.
-4. Use **New run** to submit multiple tasks. Watch the status counts and select a run to inspect it. Try cancelling one while the others finish.
-5. Open **Benchmarks** to compare replay, sandbox and live results. The displayed counts cover the latest 250 runs for this session.
-
-Stop with `docker compose down`. The named PostgreSQL volume retains the local records. Start again with `docker compose up -d --no-build`. Rebuild the API image after changing source. That image also powers the worker.
-
-## What runs where
-
-| Mode | Execution | Evidence |
+| Mode | Code and tests | Requirements |
 | --- | --- | --- |
-| Local replay | Three fixed source pairs and deterministic repairs. Node.js and Python run real checks in temporary directories. | Orchestration, local tests, streaming and patch review. No AI or cloud isolation. |
-| Sandbox | The same scripted cases in Modal. Each task starts in a separate environment. | Sandbox setup, cache and termination behavior. No model inference. |
-| Live | One configured hosted model inspects files and requests bounded actions. The worker applies edits and tests them in fresh Modal environments. | Actual model and tool execution, subject to account access. |
+| Local replay | Scripted edits to bundled fixtures with real Node.js and Python checks in temporary directories | Local runtime only |
+| Sandbox | Scripted fixtures tested in isolated cloud environments | Modal account and sandbox allowance |
+| Live AI | Model-directed edits and tests on a pinned repository revision | Modal, a configured Gemini, OpenAI or Anthropic provider, and GitHub App access for private repositories or publishing |
 
-Local replay never executes pasted repository code or model-generated text. Live mode is deliberately limited to small root-level projects and existing source file edits. It is a portfolio implementation for a trusted local operator. Keep it off the public internet.
+Stop with `docker compose down`. PostgreSQL records persist in a named volume. Rebuild the API image after source changes because the worker uses the same image.
 
-## Measured results
+## Scope and safeguards
 
-Open [Benchmarks](http://127.0.0.1:8787/#benchmarks) to compare the two recorded 100-job local replays. Switch the replay delay or move across the timeline to inspect overlapping jobs and sampled test processes. Peak job overlap was 100 with the 350 ms delay and 87 without it. Both trials peaked at six local test processes. Neither trial used hosted models.
+Relay is designed for a trusted local operator. Keep the control plane on loopback. The [public site](https://28-rohan.github.io/relay-portfolio/) serves only compiled assets from a [separate repository](https://github.com/28-rohan/relay-portfolio).
 
-The Modal chart shows initial checkout and two cached restores against the five-second target. The restores took 3.19 and 3.12 seconds from lookup through readiness. These two observations exclude queueing and cannot establish a p95. Expand **Startup breakdown** for phase timings or use **Export JSON** for the recorded data. Recent workspace runs are separate.
+- Live mode targets small root-level projects and edits existing source files. Agents work independently.
+- Private code sharing requires provider eligibility and explicit repository consent. Private projects with dependencies need a prepared sandbox image.
+- Relay expires completed runs and their events after 24 hours. External provider logs, backups and published GitHub history have separate retention policies.
+- A multi-user deployment would need stronger credential separation, versioned database migrations and a security review.
 
-The dashboard bundles the [benchmark reports](benchmarks/README.md) at build time. Rebuild the web app after replacing the reports. Opening this view uses no cloud credits.
+## Development
 
-## Run without Docker
+### Run without Docker
 
 Use Python 3.12, Node.js 24 or newer, and a virtual environment. The compiled dashboard is included. From PowerShell with uv installed, run the following commands.
 
@@ -61,7 +91,7 @@ uv pip install -r requirements.txt
 
 With no DATABASE_URL or REDIS_URL the API uses SQLite in .relay and an eight-thread local executor. This mode loads variables from the process environment. Compose additionally loads .env. Run only one control plane on port 8787 at a time.
 
-## Develop and verify
+### Develop and verify
 
 ```sh
 python -m pytest -q
@@ -77,13 +107,12 @@ Use the activated Python environment for tests. The suite creates a disposable d
 - [Interactive API reference](http://127.0.0.1:8787/docs) and [OpenAPI JSON](http://127.0.0.1:8787/openapi.json)
 - [Metrics endpoint](http://127.0.0.1:8787/metrics)
 
-## Optional monitoring
+### Optional monitoring
 
 Set GRAFANA_PASSWORD in your environment. After the main stack is running, use `docker compose -f compose.yaml -f monitoring.yaml up -d --no-build` to add the optional Prometheus and Grafana services. Open [Grafana](http://127.0.0.1:3030) and select the Relay dashboard. Stop both stacks with `docker compose -f compose.yaml -f monitoring.yaml down`. The monitoring configuration was validated separately from the core stack.
 
-## Current limitations
+### Rebuild the portfolio
 
-- Hosted inference, real Modal workspaces, live GitHub authorization and publication need operator credentials and have not been exercised in the local replay tests.
-- The five-second goal includes queueing and warm checkout. The cloud readiness probe checks the revision marker, nonempty checkout, and runtime or pytest availability. Project-specific dependency readiness is ultimately tested by the baseline command. Measure that separately before claiming the full startup objective.
-- Provider data retention, billing and GitHub history are external. The 24-hour cleanup applies to harness records. Private repositories with dependencies require a prepared image.
-- The initial version uses a single database schema created at startup. Add versioned migrations, stronger credential separation and a deployment-specific security review before operating as a multi-user service. Self-hosted sandboxes and agents collaborating on a single patch remain future work.
+The public repository contains only the compiled output and a `.nojekyll` marker. To rebuild, run `python -X utf8 -m benchmarks.portfolio` from the project root with Python and Node 24 available. Then run `npm ci --ignore-scripts` and `npm run portfolio` inside `web`. From the root, run `node tests/portfolio.cjs web/portfolio-dist` with Playwright and Chromium installed. Supply the hosted URL as a second argument to test the deployed demo.
+
+Before publishing updates, review the fixture and benchmark JSON as public data, including anything available via Export JSON. Deploy only the tested `web/portfolio-dist` contents to the separate Pages repository. Keep the dashboard build, server, database, private runs and environment files out of that repository.
