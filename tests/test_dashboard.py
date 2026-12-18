@@ -8,6 +8,22 @@ from fastapi import HTTPException
 from relay import api, cloud, github, models, store
 
 
+def test_route_pins():
+    names = ("fastapi", "httpx", "starlette")
+    lock = "".join(
+        f'[[package]]\nname="{name}"\nversion="1.2.3"\nsource={{registry="https://pypi.org/simple"}}\n'
+        for name in names
+    )
+    assert cloud.route_packages(lock) == [name + "==1.2.3" for name in names]
+    for invalid in (
+        lock.replace("pypi.org", "example.org"),
+        lock.replace("1.2.3", "1 --extra"),
+        lock + lock,
+    ):
+        with pytest.raises(ValueError):
+            cloud.route_packages(invalid)
+
+
 def test_installed_only(monkeypatch):
     def fake(owner, path):
         if path == "/user/installations":

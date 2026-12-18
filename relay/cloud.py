@@ -3,7 +3,9 @@
 import io
 import json
 import os
+import re
 import shlex
+import tomllib
 import zipfile
 
 import modal
@@ -43,8 +45,8 @@ def profile(r, files):
             raise ValueError(
                 "FastAPI checks require main.py, pyproject.toml and uv.lock"
             )
-        return ["uv", "sync", "--frozen", "--no-install-project"], [
-            ".venv/bin/python",
+        return [], [
+            "python",
             "-c",
             ROUTE_TEST,
             json.dumps(route),
@@ -97,6 +99,24 @@ def archive(files):
         for path, content in files.items():
             z.writestr(path, content)
     return b.getvalue()
+
+
+def route_packages(lock):
+    packages = tomllib.loads(lock)["package"]
+    pins = []
+    for name in ("fastapi", "httpx", "starlette"):
+        matches = [p for p in packages if p["name"] == name]
+        if (
+            len(matches) != 1
+            or not re.fullmatch(r"[0-9]+(?:\.[0-9]+){1,3}", matches[0]["version"])
+            or matches[0].get("source", {}).get("registry", "").rstrip("/")
+            != "https://pypi.org/simple"
+        ):
+            raise ValueError(
+                "Route checks need single PyPI versions of FastAPI, httpx and Starlette"
+            )
+        pins.append(name + "==" + matches[0]["version"])
+    return pins
 
 
 class Workspace:
@@ -192,6 +212,22 @@ class Workspace:
         else:
             self.files = checkout(self.r)
         install, self.tests = profile(self.r, self.files)
+        if ROUTE_TEST in self.tests:
+            # Keep the repository out of the image build and both test sandboxes offline.
+            pins = route_packages(self.files["uv.lock"])
+            self.image = (
+                modal.Image.debian_slim(python_version="3.12")
+                .pip_install("pytest", *pins)
+                .run_commands("mkdir -p /project")
+            )
+            emit(
+                self.r,
+                "sandbox",
+                "Minimal FastAPI route environment: " + ", ".join(pins),
+            )
+            self.start(self.image)
+            self.load_routes()
+            return False
         if self.r.private and install and not os.getenv("RELAY_IMAGE"):
             raise ValueError("Private dependencies require a prebuilt RELAY_IMAGE")
         if self.r.private:
@@ -224,6 +260,15 @@ class Workspace:
         self.probe()
         return bool(cached)
 
+    def load_routes(self):
+        self.sb.filesystem.write_bytes(archive(self.files), "/tmp/checkout.zip")
+        if self.run(
+            ["python", "-m", "zipfile", "-e", "/tmp/checkout.zip", "/project"], "/"
+        )[0]:
+            raise ValueError("Route checkout failed")
+        if self.run(["python", "-c", "import httpx, fastapi"])[0]:
+            raise ValueError("FastAPI environment unavailable")
+
     def probe(self):
         code, _ = self.run(
             [
@@ -251,6 +296,8 @@ class Workspace:
         # Every candidate starts again from the unmodified snapshot.
         if reset:
             self.start(self.image)
+            if ROUTE_TEST in self.tests:
+                self.load_routes()
         for path, content in edits.items():
             self.sb.filesystem.write_bytes(content.encode(), "/project/" + path)
         return self.run(self.tests)
