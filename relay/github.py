@@ -177,6 +177,17 @@ def checkout(r):
     return files
 
 
+def approval_id(r, sha, dest):
+    return digest(json.dumps([r.owner, r.id, r.rev, sha, dest]))
+
+
+def published(r):
+    if r.state != "ready_for_review" or r.repo in DEMOS:
+        return None
+    aid = approval_id(r, r.value(True)["sha256"], r.repo)
+    return get("published:" + aid) or get("fork-link:" + r.id)
+
+
 def approve(r, sha, fork):
     allowed(r)
     if r.repo in DEMOS or r.state != "ready_for_review" or not r.patch:
@@ -186,7 +197,7 @@ def approve(r, sha, fork):
         raise HTTPException(409, "Patch changed. Refresh the diff.")
     dest = name(fork) if fork else r.repo
     verify_target(r, dest)
-    aid = digest(json.dumps([r.owner, r.id, r.rev, sha, dest]))
+    aid = approval_id(r, sha, dest)
     put(
         "approval:" + aid,
         dict(owner=r.owner, run=r.id, dest=dest, sha=sha),
@@ -279,7 +290,7 @@ def publish(r, aid):
             else call(
                 "/pulls",
                 dict(
-                    title="Reviewed patch " + r.id[:8],
+                    title="Relay update for " + ", ".join(sorted(edits))[:130],
                     head=branch,
                     base=r.ref,
                     body="Relay verification: " + r.tests,
@@ -287,5 +298,7 @@ def publish(r, aid):
             )
         )
         result = dict(state="opened", url=pr["html_url"])
+    if dest != r.repo:
+        put("fork-link:" + r.id, result, max(1, r.ended + 86400 - now()))
     put("published:" + aid, result, max(1, r.ended + 86400 - now()))
     return result

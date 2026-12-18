@@ -95,6 +95,9 @@ def config(owner=Depends(user)):
     login = get("login:" + owner)
     return dict(
         user=login["login"] if login else None,
+        private_providers=[
+            p for p in os.getenv("PRIVATE_PROVIDERS", "").split(",") if p
+        ],
         budget=limits.overview(),
         github=bool(
             os.getenv("GITHUB_CLIENT_ID")
@@ -195,10 +198,26 @@ class Target(BaseModel):
 def repositories(owner=Depends(user)):
     items = [dict(repo=k, lang=f.lang) for k, f in DEMOS.items()]
     if owner != "local":
-        items.extend(
-            dict(repo=i["full_name"], lang=i["language"])
-            for i in gh.gh(owner, "/user/repos?per_page=50&sort=pushed")
-        )
+        for app_info in gh.gh(owner, "/user/installations")["installations"]:
+            page = 1
+            while True:
+                data = gh.gh(
+                    owner,
+                    f"/user/installations/{app_info['id']}/repositories?per_page=100&page={page}",
+                )
+                items.extend(
+                    dict(
+                        repo=i["full_name"],
+                        lang=i.get("language"),
+                        private=i["private"],
+                        installed=True,
+                    )
+                    for i in data["repositories"]
+                    if not i.get("archived")
+                )
+                if not data["repositories"] or page * 100 >= data["total_count"]:
+                    break
+                page += 1
     return items
 
 
@@ -226,7 +245,14 @@ def grant(
     return {"granted": bool(get(key))}
 
 
+class RouteCheck(BaseModel):
+    path: str = Field(pattern=r"^/[a-zA-Z0-9_/-]*$", max_length=160)
+    expected: dict
+
+
 class Task(Target):
+    route: RouteCheck | None = None
+    revision: str = ""
     mode: Literal["replay", "live", "sandbox"] = "replay"
     provider: Literal["openai", "anthropic", "gemini"] = "gemini"
     task: str = Field("", max_length=2400)
@@ -286,6 +312,18 @@ def submit(tasks, key, owner):
         if (repo, task.ref) not in cached:
             cached[(repo, task.ref)] = gh.resolve(owner, repo, task.ref)
         target = cached[(repo, task.ref)]
+        if task.revision and task.revision != target["rev"]:
+            raise HTTPException(409, "Branch changed. Check the repository again.")
+        if task.route and (
+            repo in DEMOS
+            or target["private"]
+            or task.route.path.startswith("//")
+            or len(task.route.model_dump_json()) > 1200
+        ):
+            raise HTTPException(
+                422,
+                "Use a public FastAPI repository, local path and short JSON object.",
+            )
         title = task.task.strip() if task.mode == "live" else ""
         if not title and repo in DEMOS:
             title = DEMOS[repo].task
@@ -325,6 +363,15 @@ def submit(tasks, key, owner):
                 )
             )
             s.add_all(jobs)
+            for job, spec in zip(jobs, tasks):
+                if spec.route:
+                    s.add(
+                        Record(
+                            key="route:" + job.id,
+                            body=spec.route.model_dump_json(),
+                            expires=accepted + 86400,
+                        )
+                    )
             if remote:
                 s.flush()
                 limits.reserve_in(
@@ -403,7 +450,8 @@ def get_batch(bid: str, owner=Depends(user)):
 
 @app.get("/v1/runs/{rid}")
 def detail(rid: str, owner=Depends(user)):
-    return one(rid, owner).value(True)
+    r = one(rid, owner)
+    return dict(r.value(True), publication=gh.published(r), route=get("route:" + rid))
 
 
 @app.get("/v1/runs/{rid}/diff")
@@ -441,6 +489,7 @@ def retry(rid: str, idempotency_key: str | None = Header(None), owner=Depends(us
                 ref=r.ref,
                 mode=r.mode,
                 task=r.value()["task"],
+                route=get("route:" + rid),
                 provider=r.provider if r.mode == "live" else "gemini",
             )
         ],

@@ -142,7 +142,13 @@ def ask(r, context, used):
             time.sleep(61 - now() % 60)
             continue
         emit(r, "model", f"Requesting action from {r.provider}", "running")
-        res = httpx.post(url, headers=headers, json=body, timeout=40)
+        try:
+            res = httpx.post(url, headers=headers, json=body, timeout=40)
+        except httpx.TimeoutException:
+            if attempt:
+                raise ValueError("Provider request timed out twice") from None
+            emit(r, "quota", "Model timed out. Retrying within the run budget.")
+            continue
         emit(r, "model_end", f"Provider response · HTTP {res.status_code}")
         if res.status_code == 429 and attempt < 2:
             wait = (

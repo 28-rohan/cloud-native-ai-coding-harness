@@ -461,10 +461,20 @@ type Run = {
   tests: string;
   patch: string;
   sha256: string;
+  publication?: Publication;
+  route?: { path: string; expected: object };
   has_patch: boolean;
   tokens: number;
   private: boolean;
   batch: string;
+};
+type Publication = { state: string; url: string };
+type Target = {
+  repo: string;
+  ref: string;
+  rev: string;
+  private: boolean;
+  write: boolean;
 };
 type Meter = { left: number; limit: number; used: number };
 function Allowance({ c, provider }: { c: Config; provider: string }) {
@@ -513,6 +523,7 @@ type Config = {
   };
   user: string;
   github: boolean;
+  private_providers: string[];
   cloud: boolean;
   engine: string;
   demos: { repo: string; lang: string; task: string }[];
@@ -662,6 +673,52 @@ function Create({
     mixed = repo === "mixed";
   const demo = c.demos.find((d) => d.repo === repo);
   const [confirm, setConfirm] = useState(false);
+  const [installed, setInstalled] = useState<
+    { repo: string; private: boolean; installed: boolean }[]
+  >([]);
+  const [target, setTarget] = useState<Target>();
+  const [route, setRoute] = useState(false);
+  const [path, setPath] = useState("/health");
+  const [expected, setExpected] = useState('{"status":"ok"}');
+  useEffect(() => {
+    if (!github || !c.user) return;
+    let current = true;
+    api("repositories")
+      .then((rows) => {
+        if (current)
+          setInstalled(rows.filter((x: { installed: boolean }) => x.installed));
+      })
+      .catch(() => {
+        if (current)
+          E("Unable to list installations. Enter a repository URL below.");
+      });
+    return () => {
+      current = false;
+    };
+  }, [github, c.user]);
+  useEffect(() => {
+    setTarget(undefined);
+    C(false);
+    E("");
+    setRoute(false);
+  }, [git, ref, repo]);
+  useEffect(() => {
+    setConfirm(false);
+  }, [git, ref, repo, provider, task, count, route, path, expected]);
+  async function inspect() {
+    S(true);
+    E("");
+    setTarget(undefined);
+    C(false);
+    try {
+      setTarget(await api("repositories/resolve", { repo: git, ref }));
+    } catch (e) {
+      E((e as Error).message);
+    } finally {
+      S(false);
+    }
+  }
+  const restricted = target?.private && !c.private_providers.includes(provider);
   const blocked =
     mode !== "replay" &&
     (count > c.budget.tasks.left ||
@@ -671,26 +728,32 @@ function Create({
     S(true);
     E("");
     try {
-      if (github) {
-        const target = await api("repositories/resolve", { repo: git, ref });
-        if (target.private) {
-          if (!consent)
-            throw Error(
-              "Confirm provider access for the private repository first.",
-            );
-          await api(
-            "repositories/" + target.repo + "/providers/" + provider,
-            {},
-            "PUT",
-          );
+      let check: Run["route"];
+      if (github && target?.private && consent && !restricted) {
+        await api(
+          "repositories/" + target.repo + "/providers/" + provider,
+          {},
+          "PUT",
+        );
+      }
+      if (github && route && !target?.private) {
+        try {
+          const value = JSON.parse(expected);
+          if (!value || typeof value !== "object" || Array.isArray(value))
+            throw Error();
+          check = { path, expected: value };
+        } catch {
+          throw Error("Enter a JSON object for the expected response.");
         }
       }
       const tasks = Array.from({ length: count }, (_, i) => ({
         mode,
         provider,
         task: live ? task || demo?.task || "" : "",
-        repo: github ? git : mixed ? c.demos[i % 3].repo : repo,
-        ref,
+        repo: github ? target!.repo : mixed ? c.demos[i % 3].repo : repo,
+        ref: github ? target!.ref : "",
+        revision: github ? target!.rev : "",
+        route: check,
       }));
       const data = await api("batches", { tasks });
       created(data.id);
@@ -749,7 +812,30 @@ function Create({
       </label>
       {github && (
         <>
+          {c.user ? (
+            <label>
+              Installed repositories
+              <select
+                disabled={saving}
+                value={installed.some((i) => i.repo === git) ? git : ""}
+                onChange={(e) => G(e.target.value)}
+              >
+                <option value="">Choose a repository or enter a URL</option>
+                {installed.map((i) => (
+                  <option key={i.repo} value={i.repo}>
+                    {i.repo} · {i.private ? "Private" : "Public"}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : (
+            <p>
+              Sign in from Settings to publish pull requests. Public
+              repositories support patch downloads.
+            </p>
+          )}
           <input
+            disabled={saving}
             aria-label="Repository URL"
             value={git}
             onChange={(e) => {
@@ -759,11 +845,69 @@ function Create({
             placeholder="https://github.com/owner/repository"
           />
           <input
+            disabled={saving}
             value={ref}
             onChange={(e) => F(e.target.value)}
             placeholder="Branch (default branch)"
             aria-label="Branch"
           />
+          <button
+            className="mini"
+            disabled={!git.trim() || saving}
+            onClick={inspect}
+          >
+            <GitBranch size={15} /> Check repository
+          </button>
+          {target && (
+            <section className="allowance">
+              <b>
+                {target.repo} · {target.private ? "Private" : "Public"}
+              </b>
+              <p>
+                {target.ref} @ {target.rev.slice(0, 9)} ·{" "}
+                {target.write && c.user
+                  ? "Direct PR available"
+                  : "Patch download or personal fork"}
+              </p>
+            </section>
+          )}
+          {target && !target.private && (
+            <>
+              <label>
+                Verification
+                <select
+                  value={route ? "route" : "suite"}
+                  onChange={(e) => setRoute(e.target.value === "route")}
+                >
+                  <option value="suite">Repository test suite</option>
+                  <option value="route">FastAPI · check two GET routes</option>
+                </select>
+              </label>
+              {route && (
+                <>
+                  <p>
+                    For public uv projects with main.app and httpx. Checks GET /
+                    for 200 and the route below for 200 and matching JSON. Runs
+                    instead of the repository suite.
+                  </p>
+                  <label>
+                    GET path
+                    <input
+                      value={path}
+                      onChange={(e) => setPath(e.target.value)}
+                    />
+                  </label>
+                  <label>
+                    Expected JSON
+                    <input
+                      value={expected}
+                      onChange={(e) => setExpected(e.target.value)}
+                    />
+                  </label>
+                </>
+              )}
+            </>
+          )}
         </>
       )}
       {live && (
@@ -784,7 +928,12 @@ function Create({
           </select>
         </label>
       )}
-      {github && (
+      {github && restricted && (
+        <p className="error">
+          Private code sharing is disabled for {provider} on this server.
+        </p>
+      )}
+      {github && target?.private && !restricted && (
         <label className="agree">
           <input
             type="checkbox"
@@ -844,7 +993,15 @@ function Create({
       {error && <p className="error">{error}</p>}
       <button
         className="primary"
-        disabled={saving || blocked || (mode !== "replay" && !confirm)}
+        disabled={
+          saving ||
+          blocked ||
+          (mode !== "replay" && !confirm) ||
+          (github &&
+            (!target ||
+              !task.trim() ||
+              (target.private && (!consent || !!restricted))))
+        }
         onClick={launch}
       >
         <Play size={15} />
@@ -857,20 +1014,42 @@ function Create({
     </Dialog>
   );
 }
-function Review({ r, close }: { r: Run; close: () => void }) {
+function PublicationLink({ value }: { value: Publication }) {
+  return (
+    <a className="dark" href={value.url} target="_blank" rel="noreferrer">
+      <GitPullRequest size={15} />
+      {value.state === "opened"
+        ? "View pull request"
+        : "Continue on GitHub"}{" "}
+      <ArrowUpRight size={14} />
+    </a>
+  );
+}
+function Review({
+  r,
+  close,
+  published,
+}: {
+  r: Run;
+  close: () => void;
+  published: (p: Publication) => void;
+}) {
   const [fork, F] = useState(""),
     [error, E] = useState(""),
-    [link, L] = useState(""),
+    [link, L] = useState<Publication>(),
+    [approved, setApproved] = useState(false),
     [busy, B] = useState(false);
   async function publish() {
     B(true);
+    E("");
     try {
       const a = await api("runs/" + r.id + "/approvals", {
         sha256: r.sha256,
         fork,
       });
       const p = await api("approvals/" + a.id + "/publish", {});
-      L(p.url);
+      L(p);
+      published(p);
     } catch (e) {
       E((e as Error).message);
     } finally {
@@ -878,39 +1057,74 @@ function Review({ r, close }: { r: Run; close: () => void }) {
     }
   }
   return (
-    <Dialog title="Review publication" close={close}>
+    <Dialog
+      title={link ? "Branch published" : "Review pull request"}
+      close={() => {
+        if (!busy) close();
+      }}
+    >
+      <b>{r.task}</b>
+      <p>
+        Tests passed ·{" "}
+        {r.route ? "FastAPI route checks" : "Sandbox verification"}
+      </p>
+      <p>Head · relay/{r.id}</p>
       <p>
         Base · {r.repo} / {r.ref} @ {r.rev.slice(0, 9)}
       </p>
       <code>SHA-256 · {r.sha256}</code>
-      {!r.private && (
+      {!link && !r.private && (
         <label>
           Personal fork (optional)
           <input
             placeholder="owner/repo"
             value={fork}
-            onChange={(e) => F(e.target.value)}
+            disabled={busy}
+            onChange={(e) => {
+              F(e.target.value);
+              setApproved(false);
+            }}
           />
         </label>
       )}
-      <p>
-        {fork
-          ? "Push a new branch to " +
-            fork +
-            " and finish the pull request on GitHub."
-          : "Push a new branch to " +
-            r.repo +
-            " and open a pull request. This may trigger CI."}
-      </p>
+      {!link && (
+        <p>
+          {fork
+            ? "Push a new branch to " +
+              fork +
+              " and finish the pull request on GitHub."
+            : "Push a new branch to " +
+              r.repo +
+              " and open a pull request. This may trigger CI."}
+        </p>
+      )}
       {error && <p className="error">{error}</p>}
       {link ? (
-        <a href={link} className="primary" target="_blank" rel="noreferrer">
-          Continue on GitHub <ArrowUpRight size={16} />
-        </a>
+        <PublicationLink value={link} />
       ) : (
-        <button className="primary" disabled={busy} onClick={publish}>
-          Approve and publish
-        </button>
+        <>
+          <label className="agree">
+            <input
+              type="checkbox"
+              checked={approved}
+              disabled={busy}
+              onChange={(e) => setApproved(e.target.checked)}
+            />
+            I reviewed this diff and approve publishing this branch. No merge
+            will occur.
+          </label>
+          <button
+            className="primary"
+            disabled={busy || !approved}
+            onClick={publish}
+          >
+            {busy
+              ? "Publishing…"
+              : fork
+                ? "Approve and push to fork"
+                : "Approve and open PR"}
+          </button>
+        </>
       )}
     </Dialog>
   );
@@ -1027,7 +1241,11 @@ function Detail({
               <ArrowLeft size={16} />
             </button>
             <span className="mono">RUN / {r.id.slice(0, 8)}</span>
-            <Status r={r} />
+            {detail?.publication ? (
+              <PublicationLink value={detail.publication} />
+            ) : (
+              <Status r={r} />
+            )}
           </div>
           <button
             className="mini"
@@ -1045,6 +1263,12 @@ function Detail({
           </button>
         </div>
         <h2>{r.task}</h2>
+        {detail?.route && (
+          <p>
+            FastAPI checks · GET / and GET {detail.route.path} →{" "}
+            {JSON.stringify(detail.route.expected)}
+          </p>
+        )}
         <div className="meta">
           <Repo r={r} />
           <span>
@@ -1171,16 +1395,25 @@ function Detail({
               </button>
             ) : (
               done(r) &&
+              detail?.state === "ready_for_review" &&
+              !detail.publication &&
+              r.mode === "live" &&
               !r.repo.startsWith("demo/") && (
                 <button className="dark" onClick={() => V(true)}>
-                  <GitPullRequest size={15} /> Publish
+                  <GitPullRequest size={15} /> Review PR
                 </button>
               )
             )}
           </div>
         )}
       </div>
-      {review && detail && <Review r={detail} close={() => V(false)} />}
+      {review && detail && (
+        <Review
+          r={detail}
+          published={(publication) => D({ ...detail, publication })}
+          close={() => V(false)}
+        />
+      )}
     </section>
   );
 }

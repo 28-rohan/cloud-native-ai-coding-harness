@@ -16,9 +16,39 @@ from .store import check, digest, emit, get, put
 IMAGE_VERSION = "node24-python312-v2"
 
 
+ROUTE_TEST = """
+import asyncio, json, sys, httpx
+from main import app
+
+async def verify():
+    spec = json.loads(sys.argv[1])
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url='http://test') as client:
+        home = await client.get('/')
+        assert home.status_code == 200, ('GET /', home.status_code)
+        response = await client.get(spec['path'])
+        assert response.status_code == 200, (spec['path'], response.status_code)
+        assert response.json() == spec['expected'], 'JSON response mismatch'
+        print('2 checks passed')
+
+asyncio.run(verify())
+"""
+
+
 def profile(r, files):
     if r.repo in DEMOS:
         return [], command(DEMOS[r.repo])
+    route = get("route:" + r.id) if getattr(r, "id", None) else None
+    if route:
+        if not {"main.py", "uv.lock", "pyproject.toml"} <= files.keys():
+            raise ValueError(
+                "FastAPI checks require main.py, pyproject.toml and uv.lock"
+            )
+        return ["uv", "sync", "--frozen", "--no-install-project"], [
+            ".venv/bin/python",
+            "-c",
+            ROUTE_TEST,
+            json.dumps(route),
+        ]
     if "package.json" in files:
         manifest = json.loads(files["package.json"])
         if not manifest.get("scripts", {}).get("test"):
@@ -209,7 +239,11 @@ class Workspace:
         if cmd[0] in ("node", "npm", "pnpm"):
             probe = [cmd[0], "--version"]
         else:
-            probe = [cmd[0], "-c", "import pytest"]
+            probe = [
+                cmd[0],
+                "-c",
+                "import httpx, fastapi" if ROUTE_TEST in cmd else "import pytest",
+            ]
         if self.run(probe)[0]:
             raise ValueError("Test runner unavailable")
 

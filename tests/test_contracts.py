@@ -130,6 +130,7 @@ def test_publish_retry_and_fork(monkeypatch):
         github.publish(local, direct["id"])
     result = github.publish(local, direct["id"])
     assert result["state"] == "opened"
+    assert github.published(local) == result
     assert github.publish(local, direct["id"]) == result
     assert sum(p.endswith("/git/refs") for p, m in calls) == 1
     fork = github.approve(local, store.digest(local.patch), "alex/shop")
