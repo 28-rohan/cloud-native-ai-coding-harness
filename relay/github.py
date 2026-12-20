@@ -19,12 +19,11 @@ NAME = re.compile(
 
 
 def name(repo):
-    repo = (
-        repo.strip()
-        .removeprefix("https://github.com/")
-        .removesuffix("/")
-        .removesuffix(".git")
-    )
+    repo = repo.strip().removesuffix("/").removesuffix(".git")
+    for prefix in ["https://github.com/", "https://www.github.com/"]:
+        if repo.startswith(prefix):
+            repo = repo[len(prefix):]
+            break
     if not NAME.fullmatch(repo):
         raise HTTPException(422, "Use owner/repository or a GitHub URL")
     return repo
