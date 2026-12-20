@@ -262,8 +262,10 @@ class Batch(BaseModel):
     tasks: list[Task] = Field(min_length=1, max_length=150)
 
 
-def submit(tasks, key, owner):
+def submit(tasks, key, owner, *, verify_from=None):
     fingerprint = digest(json.dumps([t.model_dump() for t in tasks], sort_keys=True))
+    if verify_from:
+        fingerprint = digest(fingerprint + ":verify:" + verify_from.id)
     token = "request:" + digest(owner + ":" + (key or uid()))
 
     def existing():
@@ -288,7 +290,7 @@ def submit(tasks, key, owner):
                 "Daily cloud allowance exhausted. Try local replay or wait for UTC midnight.",
             )
         for t in remote:
-            if t.mode == "live" and usage["providers"][t.provider]["left"] < 1800:
+            if not verify_from and t.mode == "live" and usage["providers"][t.provider]["left"] < 1800:
                 raise HTTPException(409, "Insufficient provider allowance")
     if sum(t.mode != "replay" for t in tasks) > int(
         os.getenv("CLOUD_BATCH_LIMIT", "1")
@@ -307,7 +309,7 @@ def submit(tasks, key, owner):
             or int(os.getenv("DAILY_SANDBOX_STARTS", "0")) < 1
         ):
             raise HTTPException(409, "Cloud disabled by the spending guard")
-        if task.mode == "live" and not models.enabled(task.provider):
+        if not verify_from and task.mode == "live" and not models.enabled(task.provider):
             raise HTTPException(409, "Configure and enable a funded provider")
         if (repo, task.ref) not in cached:
             cached[(repo, task.ref)] = gh.resolve(owner, repo, task.ref)
@@ -344,6 +346,13 @@ def submit(tasks, key, owner):
             batch=batch,
             accepted=accepted,
         )
+        if verify_from:
+            if r.private or r.repo != verify_from.repo or r.rev != verify_from.rev:
+                raise HTTPException(409, "Repository changed. Check the source again.")
+            r.mode = "verify"
+            r.model = "Saved patch verification"
+            r.edits = verify_from.edits
+            r.patch = verify_from.patch
         gh.consent(r)
         jobs.append(r)
     result = dict(
@@ -479,9 +488,22 @@ def stop(rid: str, owner=Depends(user)):
     return {"cancelled": cancel(rid, owner)}
 
 
+@app.post("/v1/runs/{rid}/verify", status_code=202)
+def verify_saved(rid: str, idempotency_key: str | None = Header(None), owner=Depends(user)):
+    r = one(rid, owner)
+    if (r.mode != "live" or r.private or r.repo in DEMOS or not r.patch
+            or r.state not in {"failed", "incomplete"} or get("route:" + rid)):
+        raise HTTPException(409, "Expected an unfinished public repository patch with suite verification")
+    task = Task(repo=r.repo, ref=r.ref, revision=r.rev, mode="live",
+                task=r.task, provider=r.provider)
+    return submit([task], idempotency_key, owner, verify_from=r)
+
+
 @app.post("/v1/runs/{rid}/retry", status_code=202)
 def retry(rid: str, idempotency_key: str | None = Header(None), owner=Depends(user)):
     r = one(rid, owner)
+    if r.mode == "verify":
+        raise HTTPException(409, "Verify the original saved patch again")
     return submit(
         [
             Task(

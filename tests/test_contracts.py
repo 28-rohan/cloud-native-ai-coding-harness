@@ -90,7 +90,7 @@ def test_publish_retry_and_fork(monkeypatch):
     def gh(owner, path, method="GET", body=None, optional=False):
         calls.append((path, method))
         if path == "/user":
-            return dict(login="alex")
+            return dict(login="alex", id=123)
         if path == "/repos/alex/shop":
             return dict(
                 owner=dict(login="alex"),
@@ -111,6 +111,8 @@ def test_publish_retry_and_fork(monkeypatch):
         if path.endswith("/git/commits/commit"):
             return dict(tree=dict(sha="tree"), parents=[dict(sha="abc")])
         if path.endswith("/git/commits"):
+            assert body["author"] == body["committer"]
+            assert body["author"]["email"] == "123+alex@users.noreply.github.com"
             return dict(sha="commit")
         if path.endswith("/git/refs"):
             branches.add(path.split("/git/")[0])

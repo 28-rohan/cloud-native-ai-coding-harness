@@ -265,9 +265,16 @@ def publish(r, aid):
         ] != [r.rev]:
             raise HTTPException(409, "Branch conflict")
     else:
+        profile = gh(r.owner, "/user")
+        identity = dict(
+            name=profile["login"],
+            email=f"{profile['id']}+{profile['login']}@users.noreply.github.com",
+        )
         commit = call(
             "/git/commits",
             dict(
+                author=identity,
+                committer=identity,
                 tree=tree,
                 parents=[r.rev],
                 message="Apply reviewed Relay patch " + r.id[:8],

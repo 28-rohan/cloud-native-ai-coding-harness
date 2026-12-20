@@ -1204,6 +1204,9 @@ function Detail({
       terminal.current.scrollTop = terminal.current.scrollHeight;
   }, [events, tab]);
   async function handle(action: string) {
+    if (action === "verify" && !window.confirm(
+      "Use one cloud task to run the repository tests on this saved patch? No model calls.",
+    )) return;
     if (
       action === "retry" &&
       r.mode !== "replay" &&
@@ -1275,6 +1278,7 @@ function Detail({
           </div>
           <button
             className="mini"
+            style={r.ended && r.mode === "verify" ? { display: "none" } : undefined}
             onClick={() => handle(r.ended ? "retry" : "cancel")}
           >
             {r.ended ? (
@@ -1415,6 +1419,12 @@ function Detail({
             <a className="mini" href={"/v1/runs/" + r.id + "/patch"}>
               <Download size={15} /> Download patch
             </a>
+            {r.mode === "live" && !r.private && !r.repo.startsWith("demo/") &&
+              !detail?.route && ["failed", "incomplete"].includes(r.state) && (
+                <button className="mini" onClick={() => handle("verify")}>
+                  Verify saved patch
+                </button>
+              )}
             {tab !== "Changes" ? (
               <button className="dark" onClick={() => T("Changes")}>
                 View diff <ArrowRight size={14} />
@@ -1423,7 +1433,7 @@ function Detail({
               done(r) &&
               detail?.state === "ready_for_review" &&
               !detail.publication &&
-              r.mode === "live" &&
+              (r.mode === "live" || r.mode === "verify") &&
               !r.repo.startsWith("demo/") && (
                 <button className="dark" onClick={() => V(true)}>
                   <GitPullRequest size={15} /> Review PR

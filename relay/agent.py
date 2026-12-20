@@ -102,6 +102,27 @@ def replay(r, remote=None):
     )
 
 
+def tests_passed(code, out):
+    return (
+        code == 0
+        and not re.search(r"\b0 (tests?|passed)\b|no tests (found|ran)", out, re.I)
+        and bool(re.search(
+            r"checks passed|\d+ passed|[1-9]\d* pass\b|# pass [1-9]|[1-9]\d* passing",
+            out, re.I,
+        ))
+    )
+
+
+def verify_saved(r, box):
+    edits = json.loads(r.edits)
+    if (not edits or any(p not in box.files or not writable(p) for p in edits)
+            or patch(box.files, edits) != r.patch):
+        raise ValueError("Saved patch does not match the checkout")
+    emit(r, "test", "Testing saved patch on a fresh checkout", "verifying")
+    passed = tests_passed(*box.test(edits, reset=False))
+    finish(r, box.files, edits, passed, "Passed" if passed else "Unverified")
+
+
 def live(r, box):
     files = box.files
     edits = {}
@@ -169,19 +190,7 @@ def live(r, box):
             elif act in ("test", "finish") and edits:
                 emit(r, "test", "Verifying on a clean copy", "verifying")
                 code, out = box.test(edits)
-                passed = (
-                    code == 0
-                    and not re.search(
-                        r"\b0 (tests?|passed)\b|no tests (found|ran)", out, re.I
-                    )
-                    and bool(
-                        re.search(
-                            r"checks passed|\d+ passed|[1-9]\d* pass\b|# pass [1-9]|[1-9]\d* passing",
-                            out,
-                            re.I,
-                        )
-                    )
-                )
+                passed = tests_passed(code, out)
                 if passed:
                     break
                 result = {"exit": code, "output": out[-3000:]}
@@ -250,6 +259,8 @@ def execute(rid):
             )
             if r.mode == "sandbox":
                 replay(r, box)
+            elif r.mode == "verify":
+                verify_saved(r, box)
             else:
                 live(r, box)
     except Lost:
