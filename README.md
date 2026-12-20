@@ -1,6 +1,6 @@
 # Relay · Cloud coding agent harness
 
-[**Try the live demo**](https://28-rohan.github.io/relay-portfolio/) · [Explore benchmarks](https://28-rohan.github.io/relay-portfolio/#benchmarks) · [Inspect a real pull request](https://github.com/28-rohan/fastapi_blog/pull/2/files) · [Run locally](#run-locally)
+[**Try the live demo**](https://28-rohan.github.io/relay-portfolio/) · [See merged PR #1](https://github.com/28-rohan/cloud-native-ai-coding-harness/pull/1) · [Explore benchmarks](https://28-rohan.github.io/relay-portfolio/#benchmarks) · [Run locally](#run-locally)
 
 Relay turns a coding task into a tested patch. A worker checks out a specific Git commit, asks a hosted model for edits and runs tests in an isolated Modal sandbox. The developer can follow the run in React, inspect the diff and decide whether to download it or open a pull request.
 
@@ -8,7 +8,17 @@ Relay turns a coding task into a tested patch. A worker checks out a specific Gi
 
 **Try it in a minute.** Select **Replay 100 jobs**, pause the timeline, then drag it to the end. Choose **Handle leap years in February → Review patch** to see why the original code treated 1900 as a leap year. The public site replays recorded job timings with illustrative intermediate steps. It runs entirely in your browser with no account, model calls or sandbox access.
 
-## From a task to a pull request
+## How Relay fixed its own GitHub URL parser
+
+[**Merged PR #1**](https://github.com/28-rohan/cloud-native-ai-coding-harness/pull/1) · [Review the diff](https://github.com/28-rohan/cloud-native-ai-coding-harness/pull/1/files) · [See CI checks](https://github.com/28-rohan/cloud-native-ai-coding-harness/pull/1/checks)
+
+Relay accepted `https://github.com/owner/repo` but rejected `https://www.github.com/owner/repo`. From the React dashboard, we asked Relay to update its own parser to accept both forms while still rejecting nested URLs and other hosts.
+
+1. **Autonomous edit.** Gemini read `relay/github.py` and changed the parser to strip either GitHub prefix exactly once. The existing owner and repository validation stayed in place. The patch touched one file, adding five lines and removing six.
+2. **Sandbox verification.** The run reached its token limit after saving the edit. We added **Verify saved patch** to the dashboard and used it to test that exact diff in a fresh Modal sandbox. All **25 tests passed** without another model call.
+3. **Review and merge.** After the diff was reviewed and approved in the dashboard, Relay pushed a branch and opened PR #1. Both GitHub Actions checks passed, and the maintainer manually merged the change into `main`.
+
+## More examples
 
 In a [live run on fastapi_blog](https://github.com/28-rohan/fastapi_blog/pull/2), Gemini added `GET /version` using the FastAPI application's existing version. Relay checked that the home route still returned HTTP 200 and that the new endpoint returned the expected JSON. Both checks passed in a fresh sandbox. After review, Relay pushed a separate branch and opened the PR.
 
