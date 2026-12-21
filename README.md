@@ -1,6 +1,6 @@
 # Relay · Cloud coding agent harness
 
-[**Try the live demo**](https://28-rohan.github.io/relay-portfolio/) · [See merged PR #1](https://github.com/28-rohan/cloud-native-ai-coding-harness/pull/1) · [Explore benchmarks](https://28-rohan.github.io/relay-portfolio/#benchmarks) · [Run locally](#run-locally)
+[**Try the live demo**](https://28-rohan.github.io/relay-portfolio/) · [Watch the workflow (54s)](#how-relay-fixed-its-own-github-url-parser) · [See merged PR #1](https://github.com/28-rohan/cloud-native-ai-coding-harness/pull/1) · [Explore benchmarks](https://28-rohan.github.io/relay-portfolio/#benchmarks) · [Run locally](#run-locally)
 
 Relay turns a coding task into a tested patch. A worker checks out a specific Git commit, asks a hosted model for edits and runs tests in an isolated Modal sandbox. The developer can follow the run in React, inspect the diff and decide whether to download it or open a pull request.
 
@@ -9,6 +9,10 @@ Relay turns a coding task into a tested patch. A worker checks out a specific Gi
 **Try it in a minute.** Select **Replay 100 jobs**, pause the timeline, then drag it to the end. Choose **Handle leap years in February → Review patch** to see why the original code treated 1900 as a leap year. The public site replays recorded job timings with illustrative intermediate steps. It runs entirely in your browser with no account, model calls or sandbox access.
 
 ## How Relay fixed its own GitHub URL parser
+
+[![Watch the 54-second Relay demo from task creation through patch verification and pull request approval](docs/workflow-preview.png)](docs/relay-workflow.mp4?raw=true)
+
+[**Watch or download the video**](docs/relay-workflow.mp4?raw=true) (MP4, 54 seconds, 2 MB). This captioned dashboard replay uses the original run events, test results and patch from PR #1. The task prompt is shortened and the timing is condensed.
 
 [**Merged PR #1**](https://github.com/28-rohan/cloud-native-ai-coding-harness/pull/1) · [Review the diff](https://github.com/28-rohan/cloud-native-ai-coding-harness/pull/1/files) · [See CI checks](https://github.com/28-rohan/cloud-native-ai-coding-harness/pull/1/checks)
 
