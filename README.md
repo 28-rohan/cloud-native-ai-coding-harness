@@ -42,6 +42,29 @@ The same dashboard shows the failing baseline, terminal output and final diff. I
 
 ## Benchmark results
 
+### Concurrent cloud sandboxes
+
+Relay held **100 distinct Modal sandboxes ready at once** while running a scripted Python regression. Every sandbox reproduced the leap-year bug, waited for the rest of its batch, applied the same fix and passed four checks. All **181 of 181** fixtures passed across batches of 1, 5, 25, 50 and 100. The largest batch took 15.52 seconds including teardown.
+
+This measures sandbox capacity with a synchronized start for the fixes. The trial used zero model calls. [Inspect sandbox identities and timing intervals](benchmarks/modal-ramp.json) · [Read the method](benchmarks/README.md#concurrent-sandboxes)
+
+### Cached sandbox startup
+
+Across [30 sequential restores](benchmarks/cached-30.json) of the Python calendar fixture, **p50 was 3.17 s and p95 was 3.41 s**. All 30 reached readiness in under five seconds. The initial checkout took 6.11 s. Timing includes image lookup, allocation, revision verification and loading pytest. It excludes API queueing, worker dispatch, snapshot creation, fixture tests and teardown.
+
+### Model evaluation
+
+We selected 20 historical Python bugs from [more-itertools](https://github.com/more-itertools/more-itertools). Each upstream regression failed on the parent revision and passed with the original fix. Relay supplied the buggy function or class and a short description. An edit counted as resolved only when the entire targeted test class passed with the expected test count.
+
+| Model | Resolved | Resolve rate | Mean model cost per bug | Mean API calls per bug |
+| --- | ---: | ---: | ---: | ---: |
+| Gemini 3.1 Flash Lite | 10/20 | 50% | $0.00 (free tier) | 2.00 |
+
+Each case allowed two edit proposals and up to five API calls including retries. One interrupted case and one case that exhausted its token allowance count as unresolved. The mean includes three reserved requests for the interrupted case. Tests ran locally in isolated Docker containers. Cost covers the model API only. This small sample measures repair with a known bug location. The model may have encountered public fixes during training.
+
+[Case manifest](benchmarks/cases.json) · [Per-case results](benchmarks/gemini-20.json) · [Evaluation protocol](benchmarks/README.md#localized-python-repair)
+
+
 ### Local scheduling
 
 Two 100-job batches ran on Docker Desktop with 12 CPUs, one 100-thread Celery worker and six test slots. Each batch repeated three scripted tasks across TypeScript, Python and JavaScript. All **200 patches passed verification** across the two trials.
@@ -53,15 +76,9 @@ Two 100-job batches ran on Docker Desktop with 12 CPUs, one 100-thread Celery wo
 
 All 100 jobs overlapped for **2.84 seconds** in the first trial. Job lifetimes include waits and replay delays. The six test slots limited simultaneous test execution. These trials measure local scheduling and make no hosted model calls.
 
-### Cached sandbox startup
-
-The [Modal trial](benchmarks/cached-modal.json) used three distinct sandboxes for the Python calendar fixture. Initial checkout took **6.06 s**. Restoring the snapshot took **3.19 s** and **3.12 s**, a **3.16 s median**. Both restores beat the five-second target and passed four fixture checks each.
-
-The timer ran from image lookup through the revision and test-runner checks. It excluded API queueing, worker dispatch and snapshot creation. Two samples demonstrate feasibility. A reliable end-to-end p95 still needs a larger trial.
-
 [![Interactive benchmarks comparing the 100-job concurrency timeline and initial versus cached Modal startup against a five-second target](docs/benchmark-charts.png)](https://28-rohan.github.io/relay-portfolio/#benchmarks)
 
-[Reproduce the trials and inspect raw evidence](benchmarks/README.md) · [Compare both trials interactively](https://28-rohan.github.io/relay-portfolio/#benchmarks)
+[Reproduce the trials and inspect raw evidence](benchmarks/README.md) · [Explore the interactive results](https://28-rohan.github.io/relay-portfolio/#benchmarks)
 
 ## Run locally
 

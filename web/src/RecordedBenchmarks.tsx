@@ -12,46 +12,49 @@ import normal from "../../benchmarks/local-100-0.35.json";
 import normalSamples from "../../benchmarks/local-100-0.35-processes.json";
 import fast from "../../benchmarks/local-100-0.json";
 import fastSamples from "../../benchmarks/local-100-0-processes.json";
-import modal from "../../benchmarks/cached-modal.json";
+import modal from "../../benchmarks/cached-30.json";
+import ramp from "../../benchmarks/modal-ramp.json";
+import evaluation from "../../benchmarks/gemini-20.json";
 import "./recorded.css";
 
 function prepare(report: typeof normal, samples: number[][]) {
-  const origin = Math.min(...report.runs.map((r) => r.accepted));
+  const origin = Math.min(...report.runs.map((run) => run.accepted));
   const events = report.runs
-    .flatMap((r) => [
-      [r.started - origin, 1],
-      [r.ended - origin, -1],
+    .flatMap((run) => [
+      [run.started - origin, 1],
+      [run.ended - origin, -1],
     ])
-    .sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    .sort((left, right) => left[0] - right[0] || left[1] - right[1]);
   let active = 0;
   const steps = events.map(([time, delta]) => [time, (active += delta)]);
-  const processes = samples.map(([time, n]) => [time - origin, n]);
+  const processes = samples.map(([time, count]) => [time - origin, count]);
   const p95 = (key: "ended" | "ready") =>
-    report.runs.map((r) => r[key] - r.accepted).sort((a, b) => a - b)[
-      Math.ceil(report.tasks * 0.95) - 1
-    ];
+    report.runs
+      .map((run) => run[key] - run.accepted)
+      .sort((left, right) => left - right)[Math.ceil(report.tasks * 0.95) - 1];
   return {
     report,
     steps,
     processes,
-    peak: Math.max(...steps.map((x) => x[1])),
-    testPeak: Math.max(...processes.map((x) => x[1])),
+    peak: Math.max(...steps.map((point) => point[1])),
+    testPeak: Math.max(...processes.map((point) => point[1])),
     ready: p95("ready"),
     end: p95("ended"),
   };
 }
 const trials = [prepare(normal, normalSamples), prepare(fast, fastSamples)];
-const seconds = (n: number) => n.toFixed(2) + " s";
-const at = (steps: number[][], t: number) =>
-  steps.reduce((prev, [time, n]) => (time <= t ? n : prev), 0);
+const seconds = (count: number) => count.toFixed(2) + " s";
+const at = (steps: number[][], elapsed: number) =>
+  steps.reduce((prev, [time, count]) => (time <= elapsed ? count : prev), 0);
 const totalSeconds = Math.ceil(
   Math.max(normal.wall_seconds, fast.wall_seconds),
 );
 const scale = Math.max(normal.tasks, fast.tasks);
 const target = 5;
-const maxBar = Math.max(target, ...modal.samples.map((s) => s.ready_s)) * 1.12;
-const pct = (s: number) => (100 * s) / maxBar + "%";
-const cached = modal.samples.filter((s) => s.cached);
+const maxBar =
+  Math.max(target, ...modal.samples.map((sample) => sample.ready_s)) * 1.12;
+const pct = (sample: number) => (100 * sample) / maxBar + "%";
+const cached = modal.samples.filter((sample) => sample.cached);
 const date = new Date(modal.utc).toLocaleDateString("en-GB", {
   day: "numeric",
   month: "short",
@@ -62,19 +65,21 @@ const date = new Date(modal.utc).toLocaleDateString("en-GB", {
 function Timeline({ trial }: { trial: (typeof trials)[number] }) {
   const { steps, processes, peak, testPeak } = trial;
   const [cursor, setCursor] = useState<number | null>(null);
-  const x = (t: number) => (t / totalSeconds) * 1000;
-  const y = (n: number) => 200 - (200 * n) / scale;
+  const plotX = (elapsed: number) => (elapsed / totalSeconds) * 1000;
+  const plotY = (count: number) => 200 - (200 * count) / scale;
   const path =
     "M0 200" +
-    steps.map(([t, n]) => "H" + x(t) + "V" + y(n)).join("") +
+    steps
+      .map(([elapsed, count]) => "H" + plotX(elapsed) + "V" + plotY(count))
+      .join("") +
     "H1000";
-  const t = cursor ?? steps.find(([, n]) => n === peak)![0];
+  const elapsed = cursor ?? steps.find(([, count]) => count === peak)![0];
   const label =
-    t.toFixed(2) +
+    elapsed.toFixed(2) +
     " s · " +
-    at(steps, t) +
+    at(steps, elapsed) +
     " jobs · " +
-    at(processes, t) +
+    at(processes, elapsed) +
     " test processes";
   return (
     <>
@@ -87,9 +92,9 @@ function Timeline({ trial }: { trial: (typeof trials)[number] }) {
         </output>
       </div>
       <div className="tracePlot">
-        {[0, 25, 50, 75, 100].map((n) => (
-          <div key={n} style={{ bottom: n + "%" }}>
-            <span>{(scale * n) / 100}</span>
+        {[0, 25, 50, 75, 100].map((count) => (
+          <div key={count} style={{ bottom: count + "%" }}>
+            <span>{(scale * count) / 100}</span>
           </div>
         ))}
         <svg
@@ -114,8 +119,8 @@ function Timeline({ trial }: { trial: (typeof trials)[number] }) {
           />
         </svg>
         {cursor !== null && (
-          <i style={{ left: (t / totalSeconds) * 100 + "%" }}>
-            <b style={{ top: y(at(steps, t)) / 2 + "%" }} />
+          <i style={{ left: (elapsed / totalSeconds) * 100 + "%" }}>
+            <b style={{ top: plotY(at(steps, elapsed)) / 2 + "%" }} />
           </i>
         )}
         <input
@@ -125,30 +130,43 @@ function Timeline({ trial }: { trial: (typeof trials)[number] }) {
           min={0}
           max={totalSeconds}
           step={0.01}
-          value={t}
-          onChange={(e) => setCursor(+e.target.value)}
-          onPointerMove={(e) => {
-            const r = e.currentTarget.getBoundingClientRect();
+          value={elapsed}
+          onChange={(event) => setCursor(+event.target.value)}
+          onPointerMove={(event) => {
+            const bounds = event.currentTarget.getBoundingClientRect();
             setCursor(
               Math.min(
                 totalSeconds,
-                Math.max(0, ((e.clientX - r.left) * totalSeconds) / r.width),
+                Math.max(
+                  0,
+                  ((event.clientX - bounds.left) * totalSeconds) / bounds.width,
+                ),
               ),
             );
           }}
           onPointerLeave={() => setCursor(null)}
-          onFocus={() => setCursor(t)}
+          onFocus={() => setCursor(elapsed)}
           onBlur={() => setCursor(null)}
         />
       </div>
       <div className="traceTicks">
-        {Array.from({ length: 6 }, (_, i) => (
-          <span key={i}>{(i * totalSeconds) / 5}s</span>
+        {Array.from({ length: 6 }, (_, index) => (
+          <span key={index}>{(index * totalSeconds) / 5}s</span>
         ))}
       </div>
     </>
   );
 }
+
+const startupBars = [
+  {
+    label: "Initial checkout",
+    value: modal.samples[0].ready_s,
+    color: "#8291aa",
+  },
+  { label: "Cached p50", value: modal.p50_cached_s, color: "#159773" },
+  { label: "Cached p95", value: modal.p95_cached_s, color: "#159773" },
+];
 
 function Startup() {
   return (
@@ -169,53 +187,41 @@ function Startup() {
         <div className="threshold" style={{ left: pct(target) }}>
           <span>5s target</span>
         </div>
-        {modal.samples.map((s, i) => (
-          <div className="barSample" key={i}>
+        {startupBars.map(({ label, value, color }) => (
+          <div className="barSample" key={label}>
             <div className="row">
-              <span>
-                {s.cached ? "Cached restore " + i : "Initial checkout"}
-              </span>
-              <strong>{seconds(s.ready_s)}</strong>
+              <span>{label}</span>
+              <strong>{seconds(value)}</strong>
             </div>
             <div className="barTrack">
-              <div
-                style={{
-                  width: pct(s.ready_s),
-                  background: s.cached
-                    ? s.under_5s
-                      ? "#159773"
-                      : "#ed571f"
-                    : "#8291aa",
-                }}
-              />
+              <div style={{ width: pct(value), background: color }} />
             </div>
           </div>
         ))}
       </div>
       <p>
         Includes image lookup, allocation and readiness checks. Excludes queue
-        time and snapshot creation. Two restores are too few to estimate p95.
+        time and snapshot creation. The p95 is the 29th fastest of 30 sequential
+        restores.
       </p>
       <details>
         <summary>Startup breakdown</summary>
         <table>
           <thead>
             <tr>
-              <th>Phase</th>
-              <th>Initial</th>
-              <th>Cache 1</th>
-              <th>Cache 2</th>
+              <th>Trial</th>
+              <th>Lookup</th>
+              <th>Creation</th>
+              <th>Probe</th>
             </tr>
           </thead>
           <tbody>
-            {(
-              ["lookup_and_budget_s", "create_s", "after_create_s"] as const
-            ).map((k, i) => (
-              <tr key={k}>
-                <th>{["Lookup & quota", "Creation", "After creation"][i]}</th>
-                {modal.samples.map((s, j) => (
-                  <td key={j}>{seconds(s[k])}</td>
-                ))}
+            {modal.samples.map((sample, index) => (
+              <tr key={index}>
+                <th>{index || "Seed"}</th>
+                <td>{seconds(sample.lookup_and_budget_s)}</td>
+                <td>{seconds(sample.create_s)}</td>
+                <td>{seconds(sample.after_create_s)}</td>
               </tr>
             ))}
           </tbody>
@@ -232,13 +238,18 @@ function Startup() {
 export default function RecordedBenchmarks() {
   const [index, setIndex] = useState(0);
   const trial = trials[index],
-    r = trial.report;
+    report = trial.report;
   const metrics = [
     ["Peak local jobs", trial.peak, Layers3, "orange"],
-    ["Verified patches", r.verified + " / " + r.tasks, CheckCircle2, "green"],
+    [
+      "Verified patches",
+      report.verified + " / " + report.tasks,
+      CheckCircle2,
+      "green",
+    ],
     [
       "Throughput",
-      (r.tasks / r.wall_seconds).toFixed(2) + " /s",
+      (report.tasks / report.wall_seconds).toFixed(2) + " /s",
       Gauge,
       "slate",
     ],
@@ -255,6 +266,8 @@ export default function RecordedBenchmarks() {
               noDelay: fast,
               noDelayProcesses: fastSamples,
               modal,
+              ramp,
+              evaluation,
             },
             null,
             2,
@@ -263,17 +276,17 @@ export default function RecordedBenchmarks() {
         { type: "application/json" },
       ),
     );
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "relay-benchmarks.json";
-    a.click();
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = "relay-benchmarks.json";
+    anchor.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
   return (
     <div className="recorded">
       <div className="row reportHeader">
         <h2>
-          Recorded trials <small>{date}</small>
+          Recorded trials <small>Cloud · {date}</small>
         </h2>
         <button className="mini" onClick={download}>
           <Download size={14} />
@@ -305,11 +318,11 @@ export default function RecordedBenchmarks() {
               Local concurrency
             </h2>
             <div role="group" aria-label="Replay delay" className="trialChoice">
-              {["350 ms delay", "No delay"].map((name, i) => (
+              {["350 ms delay", "No delay"].map((name, optionIndex) => (
                 <button
                   key={name}
-                  aria-pressed={index === i}
-                  onClick={() => setIndex(i)}
+                  aria-pressed={index === optionIndex}
+                  onClick={() => setIndex(optionIndex)}
                 >
                   {name}
                 </button>
@@ -317,19 +330,19 @@ export default function RecordedBenchmarks() {
             </div>
           </div>
           <p>
-            {r.tasks} scripted jobs · {r.unique_tasks} demo repositories ·{" "}
-            {r.engine} · 100 threads
+            18 Dec 2026 · {report.tasks} scripted jobs · {report.unique_tasks}{" "}
+            demo repositories · {report.engine} · 100 threads
           </p>
           <Timeline key={index} trial={trial} />
           <div className="trialStats">
             {[
-              ["Wall time", r.wall_seconds],
+              ["Wall time", report.wall_seconds],
               ["P95 ready", trial.ready],
               ["P95 complete", trial.end],
-            ].map(([name, n]) => (
+            ].map(([name, value]) => (
               <div key={name}>
                 {name}
-                <strong>{seconds(+n)}</strong>
+                <strong>{seconds(+value)}</strong>
               </div>
             ))}
           </div>
@@ -339,6 +352,71 @@ export default function RecordedBenchmarks() {
           </p>
         </section>
         <Startup />
+        <section className="panel resultCard summaryCard">
+          <h2>Concurrent Modal sandboxes</h2>
+          <p>
+            Every sandbox checked its revision, loaded pytest and reproduced the
+            bug before the group was released to apply the same scripted fix.
+          </p>
+          <table>
+            <thead>
+              <tr>
+                <th>Batch</th>
+                <th>Ready together</th>
+                <th>Passed</th>
+                <th>Wall time</th>
+              </tr>
+            </thead>
+            <tbody>
+              {ramp.batches.map((batch) => (
+                <tr key={batch.size}>
+                  <th>{batch.size}</th>
+                  <td>{batch.peak_ready}</td>
+                  <td>{batch.verified}</td>
+                  <td>{seconds(batch.elapsed_s)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p>
+            Overlap includes time waiting for peers. No model calls were made in
+            this trial.
+          </p>
+        </section>
+        <section className="panel resultCard summaryCard">
+          <h2>Python bug repair</h2>
+          <p>
+            {evaluation.model} · {evaluation.runs.length} historical bugs in
+            more-itertools
+          </p>
+          <div className="trialStats">
+            <div>
+              Resolved
+              <strong>
+                {evaluation.resolved}/{evaluation.runs.length} (
+                {(evaluation.resolve_rate * 100).toFixed(0)}%)
+              </strong>
+            </div>
+            <div>
+              Calls / bug<strong>{evaluation.mean_steps.toFixed(2)}</strong>
+            </div>
+            <div>
+              Model / bug
+              <strong>${evaluation.mean_model_usd.toFixed(2)}</strong>
+            </div>
+          </div>
+          <p>
+            The model received the affected function or class and a bug
+            description. Each edit had to pass the upstream regression suite for
+            that component in local Docker.
+          </p>
+          <p>
+            Free-tier API cost excludes local compute. Calls include retries and
+            three reservations for an interrupted case. That case and one
+            token-limited case count as unresolved. This trial measures repair
+            with the bug location supplied.
+          </p>
+        </section>
       </div>
     </div>
   );

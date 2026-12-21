@@ -1,0 +1,216 @@
+{
+  "model": "gemini-3.1-flash-lite",
+  "provider": "gemini",
+  "pricing": "free tier",
+  "runs": [
+    {
+      "commit": "fbd55137fe47b44f55190c3714c75f1b21bf834d",
+      "resolved": false,
+      "steps": 2,
+      "tokens": 1441,
+      "model_usd": 0,
+      "status": 200,
+      "tests": 10
+    },
+    {
+      "commit": "af341af7fd98bd77246930eed7260ee64f83201e",
+      "resolved": true,
+      "steps": 2,
+      "tokens": 1025,
+      "model_usd": 0,
+      "status": 200,
+      "errors": [
+        503
+      ],
+      "tests": 10
+    },
+    {
+      "commit": "71e070b35d8c136484e91189719c2a4eccd36fc3",
+      "resolved": true,
+      "steps": 1,
+      "tokens": 395,
+      "model_usd": 0,
+      "status": 200,
+      "tests": 6
+    },
+    {
+      "commit": "67fcf640477c78605580f5ee703a54c73c1e7a8a",
+      "resolved": true,
+      "steps": 1,
+      "tokens": 1066,
+      "model_usd": 0,
+      "status": 200,
+      "tests": 10
+    },
+    {
+      "commit": "def2dabea858b6ecb84ee0c52e6e07929f2c409c",
+      "resolved": false,
+      "steps": 4,
+      "tokens": 1590,
+      "model_usd": 0,
+      "status": 200,
+      "errors": [
+        503,
+        408
+      ],
+      "tests": 6
+    },
+    {
+      "commit": "958990e22c4ab6daf434d89cf2b86d7a4a7a9e3c",
+      "resolved": true,
+      "steps": 2,
+      "tokens": 503,
+      "model_usd": 0,
+      "status": 200,
+      "errors": [
+        503
+      ],
+      "tests": 6
+    },
+    {
+      "commit": "f51a53bfd2fe9504063a33ef5f4a73e30d82d0e2",
+      "resolved": true,
+      "steps": 1,
+      "tokens": 871,
+      "model_usd": 0,
+      "status": 200,
+      "tests": 11
+    },
+    {
+      "commit": "be5793a55f58ee29521d8cbc9f14019f5833454e",
+      "resolved": true,
+      "steps": 1,
+      "tokens": 426,
+      "model_usd": 0,
+      "status": 200,
+      "tests": 8
+    },
+    {
+      "commit": "06f31819121eb0620d3165fda73a44cbf71b140d",
+      "resolved": true,
+      "steps": 1,
+      "tokens": 494,
+      "model_usd": 0,
+      "status": 200,
+      "tests": 4
+    },
+    {
+      "commit": "073d23421b60e05a99872e7b174902f4aa151f31",
+      "resolved": false,
+      "steps": 2,
+      "tokens": 1055,
+      "model_usd": 0,
+      "status": 200,
+      "tests": 5
+    },
+    {
+      "commit": "adeda34bd11ff636f5f19238cf422a73e1455483",
+      "resolved": true,
+      "steps": 2,
+      "tokens": 321,
+      "model_usd": 0,
+      "status": 200,
+      "errors": [
+        503
+      ],
+      "tests": 3
+    },
+    {
+      "commit": "cf186b5de4797602fef76c3391da2d110b88a954",
+      "resolved": false,
+      "steps": 2,
+      "tokens": 707,
+      "model_usd": 0,
+      "status": 200,
+      "tests": 8
+    },
+    {
+      "commit": "cca32949f12d473fd823e37a5530c30d2faa1332",
+      "resolved": true,
+      "steps": 1,
+      "tokens": 359,
+      "model_usd": 0,
+      "status": 200,
+      "tests": 4
+    },
+    {
+      "commit": "ae37eb38a1d3958d764ff3ec43107116dfe29135",
+      "resolved": false,
+      "steps": 4,
+      "tokens": 840,
+      "model_usd": 0,
+      "status": 200,
+      "errors": [
+        408,
+        503
+      ],
+      "tests": 11
+    },
+    {
+      "commit": "ab72fc8a4e120678525c3e2b67203c6cea462204",
+      "resolved": false,
+      "steps": 2,
+      "tokens": 1792,
+      "model_usd": 0,
+      "status": 200,
+      "tests": 3
+    },
+    {
+      "commit": "cd0a3a87d231033db06a3c222fe893025e398a86",
+      "resolved": true,
+      "steps": 1,
+      "tokens": 274,
+      "model_usd": 0,
+      "status": 200,
+      "tests": 3
+    },
+    {
+      "commit": "9245cd04c043d0d646497934df72549943d5f868",
+      "resolved": false,
+      "steps": 3,
+      "tokens": 1035,
+      "model_usd": 0,
+      "status": 200,
+      "tests": 4,
+      "errors": [
+        503
+      ]
+    },
+    {
+      "commit": "6b1907de293a655fb77881bf81948f95fd15bd7c",
+      "steps": 3,
+      "tokens": null,
+      "resolved": false,
+      "model_usd": 0,
+      "status": null,
+      "incomplete": "Interrupted before scoring. Three requests reserved in the local ledger."
+    },
+    {
+      "commit": "e6ce1b0f65a57c459fc5004ad84158447b65b0ac",
+      "resolved": false,
+      "steps": 2,
+      "tokens": 3194,
+      "model_usd": 0,
+      "status": 200,
+      "tests": 21
+    },
+    {
+      "commit": "db67158d793afac4c1165cf8001b357317cf13c4",
+      "resolved": false,
+      "steps": 3,
+      "tokens": 1635,
+      "model_usd": 0,
+      "status": 408,
+      "errors": [
+        503,
+        408
+      ],
+      "tests": 4,
+      "incomplete": "token allowance exhausted"
+    }
+  ],
+  "resolved": 10,
+  "resolve_rate": 0.5,
+  "mean_steps": 2,
+  "mean_model_usd": 0
+}

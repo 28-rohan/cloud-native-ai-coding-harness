@@ -262,3 +262,11 @@
     font-size: 11px;
   }
 }
+
+.resultCard.summaryCard {
+  min-height: 0;
+}
+.resultCard.summaryCard p {
+  margin: 14px 0;
+  line-height: 1.55;
+}

@@ -97,7 +97,7 @@ export default function Trials({ bench }: { bench: boolean }) {
             <h1>{bench ? "Benchmarks" : "Agent runs"}</h1>
             <p>
               {bench
-                ? "Compare local job overlap and cloud sandbox readiness."
+                ? "Explore sandbox concurrency, startup times and model repair results."
                 : "Explore a recorded batch of 100 scripted coding jobs across three demo repositories."}
             </p>
           </div>

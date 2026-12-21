@@ -10,7 +10,9 @@
 !requirements.txt
 !benchmarks/
 !benchmarks/local-100-*.json
-!benchmarks/cached-modal.json
+!benchmarks/cached-30.json
+!benchmarks/modal-ramp.json
+!benchmarks/gemini-20.json
 web/node_modules/
 web/dist/
 **/__pycache__/

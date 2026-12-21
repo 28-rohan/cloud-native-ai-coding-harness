@@ -1,4 +1,4 @@
-# Reproducing the scheduler benchmark
+# Relay benchmark methodology
 
 ## Isolated 100-job trials on 18 December 2026
 
@@ -46,22 +46,55 @@ docker compose up -d --no-build worker
 
 Wait for the queue to clear before changing worker counts. Each output file uses a separate name to keep the included evidence intact. The client exits nonzero for incomplete results.
 
-## Cached Modal startup probe
+## Modal trials on 21 December 2026
 
-On 18 December 2026 the [calendar fixture trial](cached-modal.json) measured three distinct Modal sandboxes. Initial checkout took 6.0642 seconds to reach readiness, followed by 1.3364 seconds to create the snapshot. Cached restores took **3.1882 and 3.1239 seconds** (median 3.1561 seconds). Both passed the revision and runner probes, followed by four fixture checks each. All three sandboxes terminated. The test used three sandbox starts and no model calls.
+### Concurrent sandboxes
 
-Run `Get-Content -Raw benchmarks/cached.py | docker compose exec -T worker python -` in PowerShell from the project root with Relay running and Modal enabled. This consumes one cloud task and up to three sandbox starts. Check both limits and the provider balance first. No model is called.
+The [raw concurrency report](modal-ramp.json) covers one seed and 181 network-blocked restores of the calendar fixture. Each group used a fresh set of Modal sandbox IDs. The harness recorded SHA-256 hashes of the IDs, timestamps relative to batch start, and verification and termination flags. The seed ran outside the timed batches.
 
-The probe seeds a short-lived filesystem snapshot from the bundled calendar fixture and restores it sequentially into two fresh network-blocked sandboxes. It times app and image lookup, the budget reservation, sandbox creation, and Relay's revision and pytest readiness commands. The seed timing also includes checkout. Each restore must pass four fixture checks after applying the bundled correction. Snapshot creation, post-readiness tests and teardown are outside the readiness timer. API queueing, Celery dispatch and dashboard polling are excluded.
+| Requested | Peak ready together | Passed | Wall time |
+| ---: | ---: | ---: | ---: |
+| 1 | 1 | 1 | 6.2472 s |
+| 5 | 5 | 5 | 6.0877 s |
+| 25 | 25 | 25 | 8.1760 s |
+| 50 | 50 | 50 | 10.0549 s |
+| 100 | 100 | 100 | 15.5249 s |
 
-Use this as a small feasibility check. Two restores cannot establish a reliable p95 or an end-to-end service objective. Use the full submission benchmark below for that.
+The probe started up to 14 submissions per second inside one worker process. Each thread checked the pinned revision and pytest availability, reproduced the failing baseline, then waited at a barrier. Once all peers arrived, each sandbox applied the scripted leap-year correction, ran four checks and terminated. The peak counts overlapping intervals from readiness to barrier release for distinct verified sandboxes. This includes waiting time. The measurement establishes simultaneous sandbox capacity for one small fixture. It does not measure simultaneous model requests, CPU execution, or end-to-end API and Celery throughput.
 
-## Cloud trials still required
+### Sequential startup
 
-1. Confirm available sandbox credits and provider request and token quotas. Set conservative limits. Start with one public fixture. Stop before any charge if coverage is uncertain.
-2. Use `--mode sandbox` for infrastructure-only testing. Prime each fixture once. Repeat cached starts with `--interval 1`, and run simultaneous submissions separately. Set CLOUD_BATCH_LIMIT and DAILY_SANDBOX_STARTS deliberately. A job can consume several starts.
-3. Use `--mode live --provider gemini` or another eligible configured provider for actual model calls. Run batches of 1, 5, 25, 50, then 100+ only if covered. Avoid unrelated submissions during a trial.
-4. Compare identical fixture versions, language mix and limits. Record provider/model, wall time, accepted-to-ready p50 and p95, cache hits, setup failures, elapsed time to baseline, and test results. Treat any setup failure as a missed target. Report the total sample size including failures, even when latency percentiles cover successful starts only.
-5. Count overlapping live model requests and sandbox commands separately from overall worker overlap. The benchmark records completed event intervals. Verify distinct sandbox identities and successful provider calls before claiming live concurrency. Exclude retries, rate-limit waits and idle jobs from any published claim.
+In a separate [30-restore trial](cached-30.json), one initial checkout reached readiness in 6.1115 s and snapshot creation took 1.2875 s. All 30 fresh restores passed four checks and reached readiness under five seconds. Median startup was **3.1696 s** and nearest-rank p95 was **3.4136 s** (29th ordered sample). No failed starts were excluded. This replaces the [two-restore pilot](cached-modal.json) as the headline result.
 
-The three repeated tasks test the harness. Performance on an independent set of unfamiliar issues requires a separate evaluation.
+Startup includes Modal app and image lookup, budget reservation, allocation, revision verification and importing pytest. It excludes queueing, dispatch, snapshot creation, fixture tests and teardown. Larger repositories and other dependency stacks may behave differently.
+
+### Reproduction
+
+Use PowerShell from the project root with a running Relay worker and valid Modal credentials. Both probes consume credits. Check account limits and remaining task and start allowances first. The sequential trial requires 31 starts and one task. The ramp requires 182 starts, 181 tasks and a batch limit of 100. The worker shares reservations with the dashboard. The probes do not change configured limits. Start with a smaller maximum on constrained accounts.
+
+```powershell
+Get-Content -Raw benchmarks/cached.py | docker compose exec -T -e SANDBOX_SECONDS=40 worker python - --restores 30 > startup.json
+Get-Content -Raw benchmarks/cached.py | docker compose exec -T -e SANDBOX_SECONDS=55 worker python - --mode sandbox --maximum 100 > ramp.json
+```
+
+The dedicated sandbox probe uses a single snapshot and one sandbox per fixture. The normal API submission client in `run.py` measures a different path and may allocate additional sandboxes for verification. The ramp stops on an incomplete batch.
+
+## Localized Python repair
+
+The [manifest](cases.json) pins 20 historical bug-fix commits in [more-itertools](https://github.com/more-itertools/more-itertools), their affected definitions, short bug descriptions and upstream unittest classes. For each case, the tests from the fix revision had to fail on its first parent and pass after replacing the source module with the upstream version. We excluded one candidate whose tests already passed and another whose definition exceeded the 6,500-character limit before sending any model requests.
+
+The evaluator uses Relay's Gemini request and response adapters. It sends the original function or class and issue description, omitting the reference fix and test code. Each candidate is one exact text replacement. A failed attempt receives generic feedback and can try once more against the original. Each test runs in a fresh, network-disabled Python 3.12 Docker container with a read-only root, temporary scratch space, no host mounts and an eight-second timeout. Passing requires exit code zero and the reference test count. The [run report](gemini-20.json) records API requests including transient errors, usage tokens returned by the model, outcomes and free-tier API cost.
+
+Gemini 3.1 Flash Lite resolved **10/20 (50%)**, averaging 2.00 request reservations per case at $0.00 API cost. The 40 reservations include retries and three recorded in the local ledger for an interrupted seekable case. Its response status and token usage are unknown. The distinct_permutations case exhausted its estimated token allowance after a failed proposal and service errors. Both count as unresolved.
+
+This small curated study isolates edit quality. Bug localization, repository navigation and pull request delivery are outside the score. Historical public fixes may appear in training data. Local compute is excluded from API cost. The study covers one model on one Python library.
+
+To repeat, install the project requirements, make the local `python:3.12-slim` image available and run the controls first. The second command uses the verified manifest from the first. It sends public source to Gemini and assumes a confirmed free-tier project with `GEMINI_API_KEY`, `GEMINI_MODEL`, and token and rate allowances set in the environment. Use a separate `RELAY_DATA` directory for local quota accounting. The measured run used Gemini 3.1 Flash Lite, a 24,000 estimated-token cap per case and at most five requests per bug including retries.
+
+```powershell
+git clone https://github.com/more-itertools/more-itertools.git ../more-itertools
+python -m benchmarks.repair ../more-itertools controls.json
+python -m benchmarks.repair ../more-itertools results.json --cases controls.json --free-tier
+```
+
+Use `--resume` with the same output to continue after a provider interruption. Run `python -m pytest tests/test_benchmark_evidence.py` to check the committed measurements offline.

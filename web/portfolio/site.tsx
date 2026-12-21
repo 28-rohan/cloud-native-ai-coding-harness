@@ -270,8 +270,8 @@ function Home() {
       <div className="stats">
         {(
           [
-            [Layers, "100", "Concurrent local jobs", "benchmarks"],
-            [Clock, "3.16 s", "Median cached startup", "benchmarks"],
+            [Layers, "100", "Concurrent Modal sandboxes", "benchmarks"],
+            [Clock, "3.17 s", "Median cached startup", "benchmarks"],
             [CheckCircle2, "25", "Tests passed on PR #1", "runs"],
           ] as const
         ).map(([Icon, value, title, page]) => (

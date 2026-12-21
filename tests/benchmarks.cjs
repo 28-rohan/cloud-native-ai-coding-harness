@@ -12,16 +12,18 @@ const fs = require("node:fs");
     p.setDefaultTimeout(7000);
     const errors = [];
     p.on("pageerror", (e) => errors.push(e.message));
-    await p.goto("http://127.0.0.1:8787/#benchmarks");
+    await p.goto(
+      (process.env.RELAY_TEST_URL || "http://127.0.0.1:8787/") + "#benchmarks",
+    );
     const text = (s) => p.getByText(s, { exact: true }).first().waitFor();
     for (const s of [
       "100 / 100",
       "11.18 /s",
-      "3.16 s",
-      "3.19 s",
-      "3.12 s",
-      "6.06 s",
-      "2/2 under 5s",
+      "3.17 s",
+      "3.41 s",
+      "Concurrent Modal sandboxes",
+      "6.11 s",
+      "30/30 under 5s",
       "Peak 100 jobs · 6 test processes",
     ])
       await text(s);
@@ -46,7 +48,10 @@ const fs = require("node:fs");
     const report = JSON.parse(fs.readFileSync(await download.path(), "utf8"));
     assert.equal(report.standard.runs.length, 100);
     assert.equal(report.noDelay.peak_worker_overlap, 87);
-    assert.equal(report.modal.median_cached_s, 3.1561);
+    assert.equal(report.modal.median_cached_s, 3.1696);
+    assert.equal(report.ramp.batches.at(-1).peak_ready, 100);
+    assert.equal(report.evaluation.runs.length, 20);
+    assert.equal(report.modal.p95_cached_s, 3.4136);
     for (const width of [1100, 820, 390, 360]) {
       await p.setViewportSize({ width, height: 830 });
       assert.ok(

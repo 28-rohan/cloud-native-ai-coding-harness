@@ -1,0 +1,142 @@
+[
+  {
+    "commit": "fbd55137fe47b44f55190c3714c75f1b21bf834d",
+    "name": "chunked_even",
+    "suite": "ChunkedEvenTests",
+    "task": "Reject zero or negative chunk sizes.",
+    "tests": 10
+  },
+  {
+    "commit": "af341af7fd98bd77246930eed7260ee64f83201e",
+    "name": "replace",
+    "suite": "ReplaceTests",
+    "task": "Empty input with window_size greater than one leaks padding and calls the predicate.",
+    "tests": 10
+  },
+  {
+    "commit": "71e070b35d8c136484e91189719c2a4eccd36fc3",
+    "name": "all_unique",
+    "suite": "AllUniqueTests",
+    "task": "Falsey callable keys must be respected.",
+    "tests": 6
+  },
+  {
+    "commit": "67fcf640477c78605580f5ee703a54c73c1e7a8a",
+    "name": "bucket",
+    "suite": "BucketTests",
+    "task": "A validator that evaluates to False is ignored.",
+    "tests": 10
+  },
+  {
+    "commit": "def2dabea858b6ecb84ee0c52e6e07929f2c409c",
+    "name": "one",
+    "suite": "OneTests",
+    "task": "Respect falsey custom exceptions and avoid unnecessary repr calls.",
+    "tests": 6
+  },
+  {
+    "commit": "958990e22c4ab6daf434d89cf2b86d7a4a7a9e3c",
+    "name": "sliced",
+    "suite": "SlicedTests",
+    "task": "Negative slice sizes should raise ValueError.",
+    "tests": 6
+  },
+  {
+    "commit": "f51a53bfd2fe9504063a33ef5f4a73e30d82d0e2",
+    "name": "interleave_evenly",
+    "suite": "InterleaveEvenlyTests",
+    "task": "An empty collection of iterables should yield nothing.",
+    "tests": 11
+  },
+  {
+    "commit": "be5793a55f58ee29521d8cbc9f14019f5833454e",
+    "name": "partial_product",
+    "suite": "PartialProductTests",
+    "task": "Repeating a one-shot iterator fails.",
+    "tests": 8
+  },
+  {
+    "commit": "06f31819121eb0620d3165fda73a44cbf71b140d",
+    "name": "nth_combination_with_replacement",
+    "suite": "NthCombinationWithReplacementTests",
+    "task": "Out of bounds indices should raise IndexError even for r greater than the pool size.",
+    "tests": 4
+  },
+  {
+    "commit": "073d23421b60e05a99872e7b174902f4aa151f31",
+    "name": "nth_product",
+    "suite": "NthProductTests",
+    "task": "A one-shot iterator breaks repeat greater than one.",
+    "tests": 5
+  },
+  {
+    "commit": "adeda34bd11ff636f5f19238cf422a73e1455483",
+    "name": "exactly_n",
+    "suite": "ExactlyNTests",
+    "task": "Handle negative counts consistently with counting matches.",
+    "tests": 3
+  },
+  {
+    "commit": "cf186b5de4797602fef76c3391da2d110b88a954",
+    "name": "product_index",
+    "suite": "ProductIndexTests",
+    "task": "Iterator input is consumed prematurely.",
+    "tests": 8
+  },
+  {
+    "commit": "cca32949f12d473fd823e37a5530c30d2faa1332",
+    "name": "last",
+    "suite": "LastTests",
+    "task": "Iterables with __reversed__ set to None fail.",
+    "tests": 4
+  },
+  {
+    "commit": "ae37eb38a1d3958d764ff3ec43107116dfe29135",
+    "name": "_sample_counted",
+    "suite": "SampleTests",
+    "task": "Strict mode should reject an insufficient population when counts are supplied.",
+    "tests": 11
+  },
+  {
+    "commit": "ab72fc8a4e120678525c3e2b67203c6cea462204",
+    "name": "unique_in_window",
+    "suite": "UniqueInWindowTests",
+    "task": "For n=1 keep every value. Count repeated inputs toward window length.",
+    "tests": 3
+  },
+  {
+    "commit": "cd0a3a87d231033db06a3c222fe893025e398a86",
+    "name": "iterate",
+    "suite": "IterateTests",
+    "task": "StopIteration raised by the callback should end iteration cleanly.",
+    "tests": 3
+  },
+  {
+    "commit": "9245cd04c043d0d646497934df72549943d5f868",
+    "name": "split_after",
+    "suite": "SplitAfterTest",
+    "task": "Trailing delimiter at maxsplit produces an extra empty group.",
+    "tests": 4
+  },
+  {
+    "commit": "6b1907de293a655fb77881bf81948f95fd15bd7c",
+    "name": "seekable",
+    "suite": "SeekableTest",
+    "task": "peek and bool drop elements when maxlen is zero.",
+    "tests": 16
+  },
+  {
+    "commit": "e6ce1b0f65a57c459fc5004ad84158447b65b0ac",
+    "name": "peekable",
+    "suite": "PeekableTests",
+    "task": "Slicing with negative step, explicit positive start and omitted stop needlessly consumes the whole iterable.",
+    "tests": 21
+  },
+  {
+    "commit": "db67158d793afac4c1165cf8001b357317cf13c4",
+    "name": "distinct_permutations",
+    "suite": "DistinctPermutationsTests",
+    "task": "Handle unsortable mixtures of types.",
+    "tests": 4
+  }
+]

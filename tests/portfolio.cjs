@@ -164,7 +164,10 @@ const path = require("node:path");
       );
     }
     await link("Benchmarks").click();
-    await p.getByText("3.16 s", { exact: true }).waitFor();
+    await p.getByText("3.17 s", { exact: true }).first().waitFor();
+    await p.getByText("Concurrent Modal sandboxes", { exact: true }).waitFor();
+    await p.getByText("Python bug repair").waitFor();
+    await p.getByText("30/30 under 5s").waitFor();
     await button("No delay").click();
     await p.getByText("10.48 /s").waitFor();
     assert.deepEqual(bad, []);

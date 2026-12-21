@@ -1,0 +1,55 @@
+export type Run = {
+  id: string;
+  task: string;
+  repo: string;
+  lang: string;
+  rev: string;
+  ref: string;
+  mode: string;
+  model: string;
+  provider: string;
+  state: string;
+  accepted: number;
+  started: number;
+  ended: number;
+  ready: number;
+  cached: number;
+  seq: number;
+  tests: string;
+  patch: string;
+  sha256: string;
+  publication?: Publication;
+  route?: { path: string; expected: object };
+  has_patch: boolean;
+  tokens: number;
+  private: boolean;
+  batch: string;
+};
+export type Publication = { state: string; url: string };
+export type Target = {
+  repo: string;
+  ref: string;
+  rev: string;
+  private: boolean;
+  write: boolean;
+};
+export type Meter = { left: number; limit: number; used: number };
+export type Config = {
+  budget: {
+    tasks: Meter;
+    starts: Meter;
+    providers: Record<string, Meter>;
+    calls: number;
+    tokens: number;
+    seconds: number;
+    batch: number;
+  };
+  user: string;
+  github: boolean;
+  private_providers: string[];
+  cloud: boolean;
+  engine: string;
+  demos: { repo: string; lang: string; task: string }[];
+  providers: { id: string; model: string; enabled: boolean }[];
+};
+export type Log = { seq: number; stamp: number; kind: string; text: string };

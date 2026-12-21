@@ -1,10 +1,16 @@
-"""One credential-free fixture, one seed, two restores. Run inside the Relay worker."""
+"""One credential-free fixture, one seed, configurable sequential restores. Run inside the Relay worker."""
 
+import argparse
+import hashlib
 import json
+import math
 import os
 import statistics
+import sys
+import threading
 import time
-from datetime import datetime, timezone
+from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime
 from types import SimpleNamespace
 
 import modal
@@ -33,7 +39,7 @@ class StartupProbe:
         proc.wait()
         return proc.returncode, output
 
-    def measure(self, cached):
+    def measure(self, cached, batch=None):
         row = {"cached": cached, "verified": False}
         self.samples.append(row)
         start = CLOCK()
@@ -60,6 +66,10 @@ class StartupProbe:
             if self.sb.object_id in self.ids:
                 raise ValueError("Duplicate sandbox")
             self.ids.add(self.sb.object_id)
+            if batch:
+                row["sandbox_hash"] = hashlib.sha256(
+                    self.sb.object_id.encode()
+                ).hexdigest()
             row["lookup_and_budget_s"] = round(before - start, 4)
             row["create_s"] = round(allocated - before, 4)
             if not cached:
@@ -84,38 +94,56 @@ class StartupProbe:
                 row["snapshot_s"] = round(CLOCK() - ready, 4)
             # Verify the restored fixture with a real test, outside the startup timer.
             if cached:
-                f = cloud.DEMOS[REPO]
-                self.sb.filesystem.write_text(f.fixed(), "/project/" + f.path)
+                if batch:
+                    row["ready_at_s"] = round(CLOCK() - batch.start, 6)
+                    if self.run(self.tests)[0] != 1:
+                        raise ValueError("Baseline must fail")
+                    batch.barrier.wait(timeout=28)
+                    row["released_at_s"] = round(CLOCK() - batch.start, 6)
+                fixture = cloud.DEMOS[REPO]
+                self.sb.filesystem.write_text(
+                    fixture.fixed(), "/project/" + fixture.path
+                )
                 code, output = self.run(self.tests)
                 if code or "4 checks passed" not in output:
                     raise ValueError("Fixture checks failed")
+                if batch:
+                    row["passed_at_s"] = round(CLOCK() - batch.start, 6)
                 row["under_5s"] = ready - start < 5
             row["verified"] = True
         finally:
             self.sb.terminate(wait=True)
             row["terminated"] = True
 
-    def benchmark(self):
+    def benchmark(self, restores=2):
+        if not 1 <= restores <= 100:
+            raise ValueError("Choose 1 to 100 restores")
         usage = limits.overview()
-        if os.getenv("RELAY_MODAL") != "1" or usage["starts"]["left"] < 3:
-            raise ValueError("Requires Modal and three available sandbox starts")
+        if os.getenv("RELAY_MODAL") != "1" or usage["starts"]["left"] < restores + 1:
+            raise ValueError(
+                "Requires Modal and enough starts for the seed and all restores"
+            )
         limits.reserve(
             [(f"cloud:{int(store.now() // 86400)}", 1, usage["tasks"]["limit"])]
         )
         self.key = "benchmark-snapshot:" + store.uid()
         report = {
-            "utc": datetime.now(timezone.utc).isoformat(),
+            "utc": datetime.now(UTC).isoformat(),
             "fixture": REPO,
             "revision": self.r.rev,
             "samples": self.samples,
+            "requested_restores": restores,
         }
         try:
-            for cached in (False, True, True):
-                self.measure(cached)
-            times = [s["ready_s"] for s in self.samples if s["cached"]]
+            self.measure(False)
+            for _ in range(restores):
+                self.measure(True)
+            times = [sample["ready_s"] for sample in self.samples if sample["cached"]]
             report["median_cached_s"] = round(statistics.median(times), 4)
+            report["p50_cached_s"] = report["median_cached_s"]
+            report["p95_cached_s"] = sorted(times)[math.ceil(0.95 * restores) - 1]
             report["cached_under_5s"] = sum(
-                s.get("under_5s", False) for s in self.samples
+                sample.get("under_5s", False) for sample in self.samples
             )
         finally:
             store.forget(self.key)
@@ -123,5 +151,87 @@ class StartupProbe:
             print(json.dumps(report, indent=2), flush=True)
 
 
+def summarize(rows):
+    verified = [row for row in rows if row.get("verified") and row.get("terminated")]
+    intervals = []
+    for row in verified:
+        intervals.extend([(row["ready_at_s"], 1), (row["released_at_s"], -1)])
+    active = peak = 0
+    for _, delta in sorted(intervals):
+        active += delta
+        peak = max(active, peak)
+    distinct = len({row["sandbox_hash"] for row in verified})
+    if distinct != len(verified):
+        raise ValueError("Duplicate sandbox identity")
+    return {"verified": len(verified), "distinct": distinct, "peak_ready": peak}
+
+
+def ramp(maximum):
+    sizes = [size for size in (1, 5, 25, 50, 100) if size <= maximum]
+    usage = limits.overview()
+    if (
+        os.getenv("RELAY_MODAL") != "1"
+        or maximum > usage["batch"]
+        or sum(sizes) + 1 > usage["starts"]["left"]
+        or sum(sizes) > usage["tasks"]["left"]
+    ):
+        raise ValueError("Insufficient benchmark allowance")
+    seed = StartupProbe()
+    seed.key = "benchmark-snapshot:" + store.uid()
+    report = {
+        "utc": datetime.now(UTC).isoformat(),
+        "fixture": REPO,
+        "revision": seed.r.rev,
+        "seed": seed.samples,
+        "batches": [],
+    }
+    try:
+        seed.measure(False)
+        for size in sizes:
+            limits.reserve(
+                [(f"cloud:{int(store.now() // 86400)}", size, usage["tasks"]["limit"])]
+            )
+            batch = SimpleNamespace(start=CLOCK(), barrier=threading.Barrier(size))
+
+            def trial(index, batch=batch):
+                probe = StartupProbe()
+                probe.key = seed.key
+                # Pace submissions below the Starter plan creation rate.
+                time.sleep(max(0, batch.start + index / 14 - CLOCK()))
+                try:
+                    probe.measure(True, batch)
+                except Exception as error:  # noqa: BLE001 - release peers on any SDK failure
+                    batch.barrier.abort()
+                    probe.samples[0]["error"] = type(error).__name__
+                    print(type(error).__name__, file=sys.stderr, flush=True)
+                return probe.samples[0]
+
+            with ThreadPoolExecutor(max_workers=size) as pool:
+                rows = list(pool.map(trial, range(size)))
+            summary = summarize(rows)
+            report["batches"].append(
+                dict(
+                    size=size,
+                    elapsed_s=round(CLOCK() - batch.start, 4),
+                    **summary,
+                    samples=rows,
+                )
+            )
+            print(size, summary, file=sys.stderr, flush=True)
+            if summary["peak_ready"] != size:
+                raise RuntimeError("Incomplete batch, stopping ramp")
+    finally:
+        store.forget(seed.key)
+        print(json.dumps(report, indent=2), flush=True)
+
+
 if __name__ == "__main__":
-    StartupProbe().benchmark()
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--restores", type=int, default=2)
+    parser.add_argument("--mode", choices=["startup", "sandbox"], default="startup")
+    parser.add_argument("--maximum", type=int, choices=[1, 5, 25, 50, 100], default=1)
+    args = parser.parse_args()
+    if args.mode == "sandbox":
+        ramp(args.maximum)
+    else:
+        StartupProbe().benchmark(args.restores)

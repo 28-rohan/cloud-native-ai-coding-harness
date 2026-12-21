@@ -89,7 +89,7 @@ const assert = require("node:assert/strict");
       return route.abort();
     });
     const btn = (name) => page.getByRole("button", { name, exact: true });
-    await page.goto("http://127.0.0.1:8787/");
+    await page.goto(process.env.RELAY_TEST_URL || "http://127.0.0.1:8787/");
     await btn("New run").click();
     const selects = page.locator("dialog select");
     await selects.nth(0).selectOption("live");
