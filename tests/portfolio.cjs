@@ -12,7 +12,7 @@ const path = require("node:path");
   for (const f of files) {
     assert.match(
       f,
-      /^(index\.html|\.nojekyll|THIRD_PARTY\.txt|assets(\/[A-Za-z0-9_.-]+\.(js|css|woff2?))?)$/,
+      /^(index\.html|\.nojekyll|THIRD_PARTY\.txt|assets(\/[A-Za-z0-9_.-]+\.(js|css|png|mp4|woff2?))?)$/,
     );
     if (/\.(js|css|html|txt)$/.test(f)) {
       const code = fs.readFileSync(path.join(root, f), "utf8");
@@ -34,6 +34,8 @@ const path = require("node:path");
       "Content-Type",
       {
         ".html": "text/html",
+        ".mp4": "video/mp4",
+        ".png": "image/png",
         ".js": "text/javascript",
         ".css": "text/css",
         ".woff2": "font/woff2",
@@ -62,14 +64,66 @@ const path = require("node:path");
       if (
         !r.url().startsWith(url) ||
         r.method() !== "GET" ||
-        !["document", "font", "stylesheet", "script", "image"].includes(
-          r.resourceType(),
-        )
+        ![
+          "document",
+          "font",
+          "stylesheet",
+          "script",
+          "image",
+          "media",
+        ].includes(r.resourceType())
       )
         bad.push(r.url());
     });
     await p.goto(url);
     const button = (name) => p.getByRole("button", { name, exact: true });
+    const link = (name) => p.getByRole("link", { name, exact: true });
+    const shot = async (name) => {
+      await p.evaluate(() => document.fonts.ready);
+      if (process.env.SHOTS)
+        await p.screenshot({
+          path: process.env.SHOTS + "/" + name + ".png",
+          fullPage: true,
+        });
+    };
+    await link("Explore a real run").waitFor();
+    for (const width of [390, 1320]) {
+      await p.setViewportSize({ width, height: 875 });
+      await shot("home" + width);
+    }
+    await p.getByRole("button", { name: /Watch demo/ }).click();
+    await p.waitForFunction(
+      () => document.querySelector("video").currentTime > 0,
+    );
+    await button("Close video").click();
+    await link("Explore a real run").click();
+    await button("Play replay").click();
+    await button("Pause").click();
+    await button("Next step").click();
+    await shot("log");
+    await p.getByText(/2.53s/).waitFor();
+    await button("Next step").click();
+    await p.getByText(/Allowance exhausted/).waitFor();
+    await button("Next step").click();
+    await p.getByText(/3.92s/).waitFor();
+    await button("Next step").click();
+    await p.locator(".addition").first().waitFor();
+    await shot("approval");
+    await p.setViewportSize({ width: 390, height: 844 });
+    await shot("smallApproval");
+    await button("Next step").click();
+    assert.match(
+      await link("View on GitHub").getAttribute("href"),
+      /pull\/1\/files/,
+    );
+    await link("Architecture").first().click();
+    await p.locator(".flowgrid").waitFor();
+    await shot("arch");
+    await p.setViewportSize({ width: 1320, height: 920 });
+    await link("Benchmarks").click();
+    await link("Replay 100 jobs").waitFor();
+    await shot("report");
+    await link("Replay 100 jobs").click();
     await button("Replay 100 jobs").waitFor();
     assert.equal(await p.locator(".slots button").count(), 100);
     assert.ok(
@@ -109,7 +163,7 @@ const path = require("node:path");
         String(width),
       );
     }
-    await p.getByText("Benchmarks", { exact: true }).click();
+    await link("Benchmarks").click();
     await p.getByText("3.16 s", { exact: true }).waitFor();
     await button("No delay").click();
     await p.getByText("10.48 /s").waitFor();

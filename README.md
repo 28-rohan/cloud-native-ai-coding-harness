@@ -4,9 +4,9 @@
 
 Relay turns a coding task into a tested patch. A worker checks out a specific Git commit, asks a hosted model for edits and runs tests in an isolated Modal sandbox. The developer can follow the run in React, inspect the diff and decide whether to download it or open a pull request.
 
-[![Relay replay paused with 97 active jobs, three verified patches and the Python leap-year test output](docs/batch-replay.png)](https://28-rohan.github.io/relay-portfolio/)
+[![Relay overview with the workflow video, PR replay and benchmark results](docs/portfolio-home.png)](https://28-rohan.github.io/relay-portfolio/)
 
-**Try it in a minute.** Select **Replay 100 jobs**, pause the timeline, then drag it to the end. Choose **Handle leap years in February → Review patch** to see why the original code treated 1900 as a leap year. The public site replays recorded job timings with illustrative intermediate steps. It runs entirely in your browser with no account, model calls or sandbox access.
+**Try it in a minute.** Select [Explore a real run](https://28-rohan.github.io/relay-portfolio/#runs) to follow PR #1 or [watch the demo](https://28-rohan.github.io/relay-portfolio/) for a 54-second walkthrough. [Benchmarks](https://28-rohan.github.io/relay-portfolio/#benchmarks) includes the separate 100-job replay with recorded timings and illustrative steps. The public site runs in your browser without an account, model calls or sandbox access.
 
 ## How Relay fixed its own GitHub URL parser
 

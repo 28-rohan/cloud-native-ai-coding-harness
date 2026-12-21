@@ -1,21 +1,18 @@
 import React, { useEffect, useState } from "react";
-import { createRoot } from "react-dom/client";
+
 import {
   Activity,
   ArrowUpRight,
   CheckCircle2,
-  ChartColumn,
   Clock3,
   CodeXml,
   Download,
   FileCode2,
-  GitPullRequest,
   Layers3,
   Pause,
   Play,
   RotateCcw,
   SquareTerminal,
-  Workflow,
 } from "lucide-react";
 import "@fontsource-variable/inter";
 import "@fontsource/ibm-plex-mono/400.css";
@@ -51,19 +48,11 @@ const colors = ["#417fd6", "#189879", "#db9e12"];
 const sampleFor = (job: (typeof jobs)[number]) =>
   demos.findIndex((d) => d.repo === job.repo);
 const two = (n: number) => n.toFixed(2) + "s";
-function App() {
-  const [bench, setBench] = useState(location.hash === "#benchmarks");
+export default function Trials({ bench }: { bench: boolean }) {
   const [time, setTime] = useState(length);
   const [playing, play] = useState(false);
   const [selected, select] = useState(0);
   const [diff, showDiff] = useState(false);
-  useEffect(() => {
-    function sync() {
-      setBench(location.hash === "#benchmarks");
-    }
-    window.addEventListener("hashchange", sync);
-    return () => window.removeEventListener("hashchange", sync);
-  }, []);
   useEffect(() => {
     if (!playing) return;
     const origin = performance.now() - time * 1000;
@@ -102,39 +91,6 @@ function App() {
   }
   return (
     <>
-      <header>
-        <div className="wrap bar">
-          <a className="brand" href="#runs">
-            <span className="logo">
-              <Workflow size={21} />
-            </span>
-            Relay
-          </a>
-          <nav>
-            <a className={!bench ? "current" : ""} href="#runs">
-              <Workflow size={16} />
-              Runs
-            </a>
-            <a className={bench ? "current" : ""} href="#benchmarks">
-              <ChartColumn size={16} />
-              Benchmarks
-            </a>
-          </nav>
-          <div className="right">
-            <span className="badge ok">Portfolio demo</span>
-            <a
-              className="mini"
-              href="https://github.com/28-rohan/fastapi_blog/pull/2"
-              target="_blank"
-              rel="noreferrer"
-            >
-              <GitPullRequest size={15} />
-              Example PR
-              <ArrowUpRight size={13} />
-            </a>
-          </div>
-        </div>
-      </header>
       <main className="wrap">
         <div className="row heading">
           <div>
@@ -157,7 +113,13 @@ function App() {
           )}
         </div>
         {bench ? (
-          <RecordedBenchmarks />
+          <>
+            <a className="trialLink" href="#batch">
+              <Play size={15} />
+              Replay 100 jobs
+            </a>
+            <RecordedBenchmarks />
+          </>
         ) : (
           <>
             <section className="metrics panel">
@@ -410,15 +372,7 @@ function App() {
             </div>
           </>
         )}
-        <footer>
-          <span>
-            Relay · Built by <a href="https://github.com/28-rohan">28-rohan</a>
-          </span>
-          <span>Static demo · No live AI or sandbox access</span>
-          <a href="./THIRD_PARTY.txt">Licenses</a>
-        </footer>
       </main>
     </>
   );
 }
-createRoot(document.getElementById("root")!).render(<App />);

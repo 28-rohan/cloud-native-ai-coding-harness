@@ -1,0 +1,71 @@
+{
+  "patch": "--- a/relay/github.py\n+++ b/relay/github.py\n@@ -19,12 +19,11 @@\n \n \n def name(repo):\n-    repo = (\n-        repo.strip()\n-        .removeprefix(\"https://github.com/\")\n-        .removesuffix(\"/\")\n-        .removesuffix(\".git\")\n-    )\n+    repo = repo.strip().removesuffix(\"/\").removesuffix(\".git\")\n+    for prefix in [\"https://github.com/\", \"https://www.github.com/\"]:\n+        if repo.startswith(prefix):\n+            repo = repo[len(prefix):]\n+            break\n     if not NAME.fullmatch(repo):\n         raise HTTPException(422, \"Use owner/repository or a GitHub URL\")\n     return repo\n",
+  "live": [
+    [
+      6.82,
+      "Isolated workspace allocated"
+    ],
+    [
+      23.95,
+      "Isolated workspace allocated"
+    ],
+    [
+      26.56,
+      "Fresh checkout ready"
+    ],
+    [
+      26.57,
+      "python -m pytest -q"
+    ],
+    [
+      31.14,
+      "25 passed, 1 warning in 2.53s"
+    ],
+    [
+      31.2,
+      "Requesting action from gemini"
+    ],
+    [
+      31.83,
+      "Read relay/github.py"
+    ],
+    [
+      31.86,
+      "Requesting action from gemini"
+    ],
+    [
+      32.77,
+      "Updated relay/github.py"
+    ],
+    [
+      32.81,
+      "Allowance exhausted for run-tokens"
+    ]
+  ],
+  "verify": [
+    [
+      4.14,
+      "Isolated workspace allocated"
+    ],
+    [
+      6.83,
+      "Cached checkout ready"
+    ],
+    [
+      6.84,
+      "Testing saved patch on a fresh checkout"
+    ],
+    [
+      7,
+      "python -m pytest -q"
+    ],
+    [
+      13.28,
+      "25 passed, 1 warning in 3.92s"
+    ],
+    [
+      13.29,
+      "Patch ready for developer review"
+    ]
+  ]
+}
